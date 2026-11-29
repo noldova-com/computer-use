@@ -19,10 +19,10 @@ export class MacTestWindowHost implements ITestWindow {
     this.limitMs = limitMs;
   }
 
-  public static async openAsync(limitMs: number): Promise<MacTestWindowHost> {
+  public static async openAsync(startLimitMs: number, limitMs: number): Promise<MacTestWindowHost> {
     const window = await MacTestWindow.openAsync();
     try {
-      await window.takeLineAsync("ready ", limitMs);
+      await window.takeLineAsync("ready ", startLimitMs);
     }
     catch (error) {
       await window.closeAsync(limitMs);
