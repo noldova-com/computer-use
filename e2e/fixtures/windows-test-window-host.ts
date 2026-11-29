@@ -21,11 +21,11 @@ export class WindowsTestWindowHost implements ITestWindow {
     this.limitMs = limitMs;
   }
 
-  public static async openAsync(limitMs: number): Promise<WindowsTestWindowHost> {
+  public static async openAsync(startLimitMs: number, limitMs: number): Promise<WindowsTestWindowHost> {
     const { WindowsTestWindow: Window } = await import("../../src/noldova.computer-use.runtime/tests/native/windows-test-window.fixture.ts");
     const window = new Window();
     try {
-      await window.takeLineAsync("ready ", limitMs);
+      await window.takeLineAsync("ready ", startLimitMs);
     }
     catch (error) {
       await window.closeAsync(limitMs);
