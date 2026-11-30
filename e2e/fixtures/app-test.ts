@@ -14,23 +14,26 @@ import { TestApp } from "./test-app.ts";
 
 export { expect } from "@playwright/test";
 
-export const test = base.extend<{ isComputerUseOn: boolean; dataFiles: Readonly<Record<string, string>>; waitsForStart: boolean; app: TestApp }>({
+export const test = base.extend<{ isComputerUseOn: boolean; dataFiles: Readonly<Record<string, string>>; waitsForStart: boolean; launchedApp: TestApp; app: TestApp }>({
   isComputerUseOn: [false, { option: true }],
   dataFiles: [{}, { option: true }],
   waitsForStart: [true, { option: true }],
-  app: async ({ isComputerUseOn, dataFiles, waitsForStart }, use, testInfo) => {
+  launchedApp: async ({ dataFiles }, use, testInfo) => {
     const app = await base.step("Launch the app and wait for its first window", async () => await TestApp.launchAsync(testInfo, dataFiles));
+    await use(app);
     try {
-      if (waitsForStart)
-        await base.step("Wait for the app's start", async () => await app.waitForStartAsync());
-      if (isComputerUseOn)
-        await base.step("Turn computer use on", async () => await app.setSettingAsync("computer-use.enabled", true));
-      await use(app);
+      await app.keepTraceAsync();
     }
     finally {
-      await app.keepTraceAsync();
       await app.quitAsync();
       expect(existsSync(app.root), `The test app's folder ${app.root} is still there after it quit.`).toBe(false);
     }
+  },
+  app: async ({ launchedApp, isComputerUseOn, waitsForStart }, use) => {
+    if (waitsForStart)
+      await base.step("Wait for the app's start", async () => await launchedApp.waitForStartAsync());
+    if (isComputerUseOn)
+      await base.step("Turn computer use on", async () => await launchedApp.setSettingAsync("computer-use.enabled", true));
+    await use(launchedApp);
   }
 });
