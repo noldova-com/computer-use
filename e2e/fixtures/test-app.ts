@@ -34,6 +34,7 @@ export class TestApp {
   private static readonly REMOVE_RETRIES: number = 5;
   private static readonly LOGS_FOLDER: string = "logs";
   private static readonly OUTPUT_NAME: string = "main-process-output.txt";
+  private static readonly TRACE_NAME: string = "trace.zip";
   private static readonly WINDOW: string = "nol-window";
   private static readonly SETTINGS_BUTTON: string = ".nol-window-row-settings";
 
@@ -71,7 +72,18 @@ export class TestApp {
       args: [TestAppLayout.DEVELOPMENT_PACKAGE, `--data-dir=${dataDirectory}`, `--device-dir=${deviceDirectory}`, ...TestApp.LAUNCH_ARGUMENTS],
       cwd: TestAppLayout.APP_FOLDER
     });
+    await application.context().tracing.start({ screenshots: true, snapshots: true });
     return new TestApp(application, await application.firstWindow(), root, dataDirectory, deviceDirectory, testInfo);
+  }
+
+  public async keepTraceAsync(): Promise<void> {
+    if (this.testInfo.status === this.testInfo.expectedStatus) {
+      await this.application.context().tracing.stop();
+      return;
+    }
+    const trace = this.testInfo.outputPath(TestApp.TRACE_NAME);
+    await this.application.context().tracing.stop({ path: trace });
+    await this.testInfo.attach(TestApp.TRACE_NAME, { path: trace, contentType: "application/zip" });
   }
 
   public async waitForStartAsync(): Promise<void> {

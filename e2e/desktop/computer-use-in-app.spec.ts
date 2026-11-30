@@ -50,9 +50,11 @@ test.describe("computer use in a real app, with the operating system's grants", 
   test.skip(process.platform !== "win32" && process.platform !== "darwin", "Computer use has backends on Windows and macOS only.");
 
   test("asks for the screen and the test window's app, sees and clicks the window, shows its status, and stops on the stop key and on its status bar item", async ({ app }) => {
-    await app.openModulesAsync();
-    await expect(app.moduleRow("computer-use").locator(".nol-modules-state-label")).toHaveText("Active");
-    await expect(app.statusItem(STATUS_ITEM)).toBeHidden();
+    await test.step("Open Modules and see computer use active, with no status yet", async () => {
+      await app.openModulesAsync();
+      await expect(app.moduleRow("computer-use").locator(".nol-modules-state-label")).toHaveText("Active");
+      await expect(app.statusItem(STATUS_ITEM)).toBeHidden();
+    });
     const pointer = await test.step("Read where the pointer is", async () => await Pointer.readAsync(HangLimits.POINTER_HELPER_ANSWERS_IN_A_TWO_HUNDREDTH_OF_THIS_MS));
     const window = await test.step("Open the test window and wait for its ready line", async () =>
       await TestWindows.openAsync(HangLimits.TEST_WINDOW_STARTS_IN_A_TWENTIETH_OF_THIS_MS, HangLimits.DESKTOP_TEST_COVERS_A_COLD_APP_START_THE_TEST_WINDOW_AND_EVERY_TOOL_CALL_MS));

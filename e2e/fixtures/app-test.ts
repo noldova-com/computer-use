@@ -19,15 +19,16 @@ export const test = base.extend<{ isComputerUseOn: boolean; dataFiles: Readonly<
   dataFiles: [{}, { option: true }],
   waitsForStart: [true, { option: true }],
   app: async ({ isComputerUseOn, dataFiles, waitsForStart }, use, testInfo) => {
-    const app = await TestApp.launchAsync(testInfo, dataFiles);
+    const app = await base.step("Launch the app and wait for its first window", async () => await TestApp.launchAsync(testInfo, dataFiles));
     try {
       if (waitsForStart)
-        await app.waitForStartAsync();
+        await base.step("Wait for the app's start", async () => await app.waitForStartAsync());
       if (isComputerUseOn)
-        await app.setSettingAsync("computer-use.enabled", true);
+        await base.step("Turn computer use on", async () => await app.setSettingAsync("computer-use.enabled", true));
       await use(app);
     }
     finally {
+      await app.keepTraceAsync();
       await app.quitAsync();
       expect(existsSync(app.root), `The test app's folder ${app.root} is still there after it quit.`).toBe(false);
     }
