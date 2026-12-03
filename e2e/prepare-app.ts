@@ -8,7 +8,7 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { copyFile, cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -118,19 +118,14 @@ class FixtureAppPreparation {
 
   private async attemptAsync(command: readonly string[]): Promise<NpmAttempt> {
     const logs = await mkdtemp(path.join(os.tmpdir(), "npm-logs-"));
-    try {
-      const child = spawn(process.execPath, [this.npm, ...command], { cwd: TestAppLayout.APP_FOLDER, stdio: "inherit",
-        env: { ...process.env, [FixtureAppPreparation.LOGS_VARIABLE]: logs } });
-      const code = await new Promise<number | null>((resolve, reject) => {
-        child.once("error", reject);
-        child.once("exit", resolve);
-      });
-      const files = (await readdir(logs)).sort();
-      return new NpmAttempt(code, (await Promise.all(files.map(t => readFile(path.join(logs, t), "utf8")))).join("\n"));
-    }
-    finally {
-      await rm(logs, { recursive: true, force: true });
-    }
+    const child = spawn(process.execPath, [this.npm, ...command], { cwd: TestAppLayout.APP_FOLDER, stdio: "inherit",
+      env: { ...process.env, [FixtureAppPreparation.LOGS_VARIABLE]: logs } });
+    const code = await new Promise<number | null>((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", resolve);
+    });
+    const files = (await readdir(logs)).sort();
+    return new NpmAttempt(code, (await Promise.all(files.map(t => readFile(path.join(logs, t), "utf8")))).join("\n"));
   }
 }
 

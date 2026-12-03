@@ -56,6 +56,15 @@ describe("NpmRetry", () => {
     assert.deepEqual(runs.map(t => t.attempts), [2, 2]);
   });
 
+  it("runs npm again when its log ends each line with CRLF, as npm writes it on Windows", async () => {
+    const dropped = [ScriptedNpm.log("error code EIDLETIMEOUT"), ScriptedNpm.log("error code ETIMEDOUT", "error syscall read"),
+      ScriptedNpm.log("error code ECONNRESET", "error network aborted")].map(t => `${t.replaceAll("\n", "\r\n")}\r\n`);
+    const runs = dropped.map(t => new ScriptedNpm([new NpmAttempt(1, t), new NpmAttempt(0, "")]));
+
+    assert.deepEqual(await Promise.all(runs.map(t => t.runAsync())), [0, 0, 0]);
+    assert.deepEqual(runs.map(t => t.attempts), [2, 2, 2]);
+  });
+
   it("fails at once on any other error, a timeout that wasn't a read among them", async () => {
     const other = [ScriptedNpm.log("error code E404"), ScriptedNpm.log("error code ETIMEDOUT", "error syscall connect"), ""];
     const runs = other.map(t => new ScriptedNpm([new NpmAttempt(1, t)]));

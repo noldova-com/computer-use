@@ -31,7 +31,7 @@ export class NpmRetry {
       if (last.code === 0 || !NpmRetry.isDropped(last.log))
         return last.code;
       if (now() - start + pause > NpmRetry.LIMIT) {
-        report("npm stopped on a dropped connection again, and another try would run past the 10-minute limit, so it fails.\n");
+        report(`npm stopped on a dropped connection again, and another try would run past the ${NpmRetry.LIMIT / 60000}-minute limit, so it fails.\n`);
         return last.code;
       }
       const requests = last.log.split(/\r?\n/).filter(t => NpmRetry.REQUEST.test(t)).slice(-NpmRetry.REQUEST_LINES);
