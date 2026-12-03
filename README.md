@@ -128,6 +128,7 @@ A pause is an import or a `require` of `timers/promises`, `scheduler.wait`, `Ato
 
 | Test file | Why it pauses |
 |---|---|
+| `e2e/fixtures/npm-retry.ts` | The fixture app's npm runs pause 5, 30 and 60 seconds before they run npm again after a connection npm dropped, as the shared workflow's install does; its tests give it a wait that records the pause instead. |
 | `src/noldova.computer-use.runtime/tests/fixtures/mac-capture-double.cjs` | The screencapture stand-in: with `--hang` it writes its file, says so on stdout, and then stays running, as a capture that never ends does, until the test's cancel or the program's deadline ends it. |
 | `src/noldova.computer-use.runtime/tests/fixtures/mac-codesign-double.cjs` | The codesign stand-in: for a bundle it has no answer for, it stays running, as a check that never ends does, until the program's deadline ends it. |
 | `src/noldova.computer-use.runtime/tests/native/mac-backend.native.ts` | Bounded polls of what gives the test no event: the frontmost app and the running apps (100 ms), the test window's return to the front before each test (50 ms), the cover window's place in the window server's list (100 ms), and Mission Control's Dock windows and the test window's frame once it closes (250 ms); each ends at the test's time limit. |
@@ -213,7 +214,10 @@ None is declared, and the runtime never uses any. All ship in the published pack
 ### End-to-end tests
 
 `npm run test:e2e:prepare` copies the fixture app in `e2e/app/` to `_build/e2e-app`, installs it there from `e2e/app/package-lock.json` with the module from its packed archives in `_packages`, which enter only that copy's lockfile, and prepares the development app of the Noldova Desktop version `e2e/app/package.json` pins, which moves with the root `package.json`'s pin, so it runs after `npm run build`.
-`npm run test:e2e:lock`, also after `npm run build`, writes `e2e/app/package-lock.json` again from the fixture app's own manifest, for a change to its packages; commit it; a release's relock of the module's dependencies relocks it too. A new version of the module's parts needs no relock.
+Each npm command it runs there that ends on a read that stalled or a connection that was reset or went idle, `EIDLETIMEOUT`, or `ETIMEDOUT` or `ECONNRESET` while reading, the errors the shared workflow's install runs again on, runs again after 5, 30 and 60 seconds, within 10 minutes, naming its last requests; any other failure ends the preparation at once.
+Each try writes npm's log to a folder of its own in the system's temporary folder, which is left there as the evidence of a failed install.
+`npm run test:e2e:lock`, also after `npm run build`, writes `e2e/app/package-lock.json` again from the fixture app's own manifest, for a change to its packages; commit it; a release's relock of the module's dependencies relocks it too.
+A new version of the module's parts needs no relock.
 `npm run test:e2e` type-checks `e2e/` and runs the CI suite, `e2e/specs/`: on Linux, a real app on that Noldova Desktop version shows the module as unavailable, with no switch, no failed module, no status bar item and no `computer_` tool, and a command run while the app's window is still starting waits for the start to end.
 CI runs it on each target the build tests; locally it runs after the same two steps, under a display.
 `npm run test:e2e:desktop` runs the full in-app suite, `e2e/desktop/`, with the module switched on: the session grant and an app grant, a screenshot, a window read, a click on the native test window's Save button, the status bar item, the system-wide stop key pressed through the operating system, the item's click, and Resume.

@@ -8,12 +8,15 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { copyFile, cp, readFile, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { JsonReader, type JsonObject } from "@noldova/context.json";
 
 import { AppLock } from "./fixtures/app-lock.ts";
+import { NpmAttempt } from "./fixtures/npm-attempt.ts";
+import { NpmRetry } from "./fixtures/npm-retry.ts";
 import { PlainIcons } from "./fixtures/icons/plain-icons.ts";
 import { PackedPart } from "./fixtures/packed-part.ts";
 import { TestAppLayout } from "./fixtures/test-app-layout.ts";
@@ -24,6 +27,7 @@ class FixtureAppPreparation {
   private static readonly MANIFEST: string = "package.json";
   private static readonly LOCKFILE: string = "package-lock.json";
   private static readonly NPM_PATH_VARIABLE: string = "npm_execpath";
+  private static readonly LOGS_VARIABLE: string = "npm_config_logs_dir";
   private static readonly NO_NPM: string = "Run the preparation through npm run, which names npm's own script in npm_execpath.";
   private static readonly NO_LOCKFILE: string = "e2e/app/package-lock.json is missing, so the app's install would take the newest versions in range; run npm run test:e2e:lock, which writes it, and commit it.";
   private static readonly LOCK_COMMAND: string = "lock";
@@ -107,13 +111,21 @@ class FixtureAppPreparation {
   }
 
   private async runAsync(command: readonly string[]): Promise<void> {
-    const child = spawn(process.execPath, [this.npm, ...command], { cwd: TestAppLayout.APP_FOLDER, stdio: "inherit" });
+    const code = await NpmRetry.runAsync(() => this.attemptAsync(command), t => process.stderr.write(t));
+    if (code !== 0)
+      throw new Error(FixtureAppPreparation.formatFailure(command, code));
+  }
+
+  private async attemptAsync(command: readonly string[]): Promise<NpmAttempt> {
+    const logs = await mkdtemp(path.join(os.tmpdir(), "npm-logs-"));
+    const child = spawn(process.execPath, [this.npm, ...command], { cwd: TestAppLayout.APP_FOLDER, stdio: "inherit",
+      env: { ...process.env, [FixtureAppPreparation.LOGS_VARIABLE]: logs } });
     const code = await new Promise<number | null>((resolve, reject) => {
       child.once("error", reject);
       child.once("exit", resolve);
     });
-    if (code !== 0)
-      throw new Error(FixtureAppPreparation.formatFailure(command, code));
+    const files = (await readdir(logs)).sort();
+    return new NpmAttempt(code, (await Promise.all(files.map(t => readFile(path.join(logs, t), "utf8")))).join("\n"));
   }
 }
 
