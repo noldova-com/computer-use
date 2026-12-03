@@ -15,6 +15,6 @@ import { PeerMove } from "./services/peer-move.ts";
 import { ProcessRunner } from "./services/process-runner.ts";
 
 const root = path.dirname(import.meta.dirname);
-const npm = new NpmCommand(new ProcessRunner(), process.env);
 const report = (line: string): void => console.error(line);
+const npm = new NpmCommand(new ProcessRunner(), process.env, report);
 process.exitCode = await new PeerMove(root, new PackageLayout(root), new PackageInstall(root, npm, report), npm, report).runAsync();

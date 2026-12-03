@@ -38,6 +38,7 @@ npm test
 ```
 
 `npm ci` installs the exact versions the lockfile records, which `npm run build` also does when `node_modules` is missing, `npm run build` builds every package, and `npm test` runs every check.
+Each npm command the build runs after that, such as the install of the packed parts, is named on stderr before it runs, and limits each of npm's fetches to 60 seconds with three retries, so a stalled download fails or retries well inside the build's 10-minute limit for one npm command.
 The tests that drive the operating system for real need a person's signed-in desktop session, so `npm test` leaves them out; [documents/TESTING.md](documents/TESTING.md) says how they run.
 
 ## Releases

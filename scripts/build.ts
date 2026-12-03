@@ -38,4 +38,4 @@ else if (!existsSync(path.join(root, Resources.dependenciesFolder)) && (process.
   process.exitCode = Resources.failureExitCode;
 }
 else
-  process.exitCode = await new WorkspaceBuild(root, layout, runner, new NpmCommand(runner, process.env), process.env, report).runAsync();
+  process.exitCode = await new WorkspaceBuild(root, layout, runner, new NpmCommand(runner, process.env, report), process.env, report).runAsync();

@@ -36,7 +36,7 @@ class RegistryNpm extends NpmCommand {
   private readonly root: string;
 
   public constructor(root: string, published: ReadonlyMap<string, readonly string[]>) {
-    super(new ProcessRunner(), {});
+    super(new ProcessRunner(), {}, () => undefined);
     this.root = root;
     this.published = published;
   }

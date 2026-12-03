@@ -153,6 +153,10 @@ export class Resources {
   public static readonly kitAccentPattern: RegExp = /(?:^|[\s;])--nol-accent\s*:\s*(#[0-9A-Fa-f]{6})\s*;/;
 
   public static readonly npmTimeout: number = 600_000;
+  public static readonly npmFetchTimeoutVariable: string = "npm_config_fetch_timeout";
+  public static readonly npmFetchTimeout: string = "60000";
+  public static readonly npmFetchRetriesVariable: string = "npm_config_fetch_retries";
+  public static readonly npmFetchRetries: string = "3";
   public static readonly npmUnavailable: string = "npm_execpath is not set; run this through npm, such as npm run build or npm test.";
 
   public static readonly archivesFolder: string = "_packages";
@@ -280,6 +284,10 @@ export class Resources {
 
   public static formatPackageName(moduleId: string, part: string): string {
     return `${Resources.packageScope}${Resources.pathSeparator}${moduleId}${part}`;
+  }
+
+  public static formatRunningNpm(npmArguments: readonly string[], directory: string): string {
+    return `Running npm ${npmArguments.join(" ")} in ${directory}`;
   }
 
   public static formatArchiveName(name: string, version: string): string {
