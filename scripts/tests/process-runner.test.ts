@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 
 import { ProcessNotStartedException } from "../exceptions/process-not-started.exception.ts";
 import { ProcessTimeoutException } from "../exceptions/process-timeout.exception.ts";
@@ -28,6 +29,20 @@ class GrandchildProbe {
     catch (error: unknown) {
       return error instanceof Error && "code" in error && error.code === "EPERM";
     }
+  }
+
+  public static script(file: string, grandchildOutput: string): string {
+    return `const c = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => undefined, 1000)"], { stdio: ${JSON.stringify(grandchildOutput)} }); require("node:fs").writeFileSync(${JSON.stringify(file)}, process.pid + " " + c.pid);`;
+  }
+
+  public static async processIdsAsync(file: string): Promise<readonly number[]> {
+    for (let polls = 0; polls < 100; polls++) {
+      const text = await readFile(file, "utf8").catch(() => "");
+      if (/^\d+ \d+$/.test(text))
+        return text.split(" ").map(Number);
+      await delay(100);
+    }
+    throw new Error(`No process IDs in ${file}`);
   }
 
   public static async isGoneAsync(processId: number): Promise<boolean> {
@@ -65,21 +80,68 @@ describe("ProcessRunner", () => {
     assert.equal(await runner.runAsync(process.execPath, ["-e", ""], import.meta.dirname, null), 0);
   });
 
-  it("stops the whole tree of a command that outlives its limit, so a process the command started ends with it", async () => {
-    const runner = new ProcessRunner(() => undefined);
+  it("ends the whole tree of a command, so a process the command started ends with it", async () => {
+    const tree = new ProcessTree();
     const folder = await mkdtemp(path.join(os.tmpdir(), "process-tree-"));
-    const file = path.join(folder, "grandchild.txt");
-    const script = `const c = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => undefined, 1000)"], { stdio: "ignore" }); require("node:fs").writeFileSync(${JSON.stringify(file)}, String(c.pid)); setInterval(() => undefined, 1000);`;
+    const file = path.join(folder, "ids.txt");
+    const child = spawn(process.execPath, ["-e", `${GrandchildProbe.script(file, "ignore")} setInterval(() => undefined, 1000);`], { stdio: "ignore", detached: tree.isGrouped });
+    const exit = new Promise<void>(resolve => child.once("exit", () => resolve()));
     let grandchild = 0;
     try {
-      await assert.rejects(runner.runAsync(process.execPath, ["-e", script], folder, 5_000), ProcessTimeoutException);
-      grandchild = Number(await readFile(file, "utf8"));
+      grandchild = (await GrandchildProbe.processIdsAsync(file))[1] ?? 0;
+      tree.end(child);
+      await exit;
 
       assert.equal(await GrandchildProbe.isGoneAsync(grandchild), true);
     }
     finally {
+      child.kill();
       if (grandchild > 0 && GrandchildProbe.isRunning(grandchild))
         process.kill(grandchild);
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("ends every held command's tree and exits with the signal's code when the build is interrupted", { skip: process.platform === "win32" && "Windows sends Ctrl+C to every process in the console, so no command is held" }, async () => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), "process-tree-"));
+    const file = path.join(folder, "ids.txt");
+    const runner = pathToFileURL(path.join(import.meta.dirname, "..", "services", "process-runner.ts")).href;
+    const command = `${GrandchildProbe.script(file, "ignore")} setInterval(() => undefined, 1000);`;
+    const build = spawn(process.execPath, ["--input-type=module", "-e",
+      `import { ProcessRunner } from ${JSON.stringify(runner)}; await new ProcessRunner(() => undefined).runAsync(process.execPath, ["-e", ${JSON.stringify(command)}], ${JSON.stringify(folder)}, 60000);`], { stdio: "ignore" });
+    const exit = new Promise<number | null>(resolve => build.once("exit", resolve));
+    let ids: readonly number[] = [];
+    try {
+      ids = await GrandchildProbe.processIdsAsync(file);
+      build.kill("SIGINT");
+
+      assert.equal(await exit, 130);
+      assert.deepEqual(await Promise.all(ids.map(t => GrandchildProbe.isGoneAsync(t))), [true, true]);
+    }
+    finally {
+      build.kill();
+      for (const id of ids.filter(t => GrandchildProbe.isRunning(t)))
+        process.kill(id);
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("settles a kept command that exits while a process it started still holds its output, ending that process where it can", async () => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), "process-tree-"));
+    const file = path.join(folder, "ids.txt");
+    const runner = new ProcessRunner(() => undefined);
+    let ids: readonly number[] = [];
+    try {
+      const result = runner.captureAsync(process.execPath, ["-e", `${GrandchildProbe.script(file, "inherit")} process.stdout.write("kept");`], folder, 3_000)
+        .then(t => t.text, (t: unknown) => t instanceof ProcessTimeoutException ? "timed out" : String(t));
+      ids = await GrandchildProbe.processIdsAsync(file);
+
+      assert.equal(await result, process.platform === "win32" ? "timed out" : "kept");
+      assert.equal(process.platform === "win32" || await GrandchildProbe.isGoneAsync(ids[1] ?? 0), true);
+    }
+    finally {
+      for (const id of ids.filter(t => GrandchildProbe.isRunning(t)))
+        process.kill(id);
       await rm(folder, { recursive: true, force: true });
     }
   });

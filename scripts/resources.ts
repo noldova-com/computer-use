@@ -166,6 +166,7 @@ export class Resources {
   public static readonly taskkillTreeArguments: readonly string[] = ["/T", "/F", "/PID"];
   public static readonly taskkillTimeout: number = 10_000;
   public static readonly killSignal: NodeJS.Signals = "SIGKILL";
+  public static readonly stopSignals: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM"];
   public static readonly npmUnavailable: string = "npm_execpath is not set; run this through npm, such as npm run build or npm test.";
 
   public static readonly archivesFolder: string = "_packages";

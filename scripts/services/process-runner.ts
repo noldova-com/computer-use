@@ -36,6 +36,7 @@ export class ProcessRunner {
         env: environment ?? process.env,
         detached: this.tree.isGrouped
       });
+      this.tree.hold(child);
       const output: Buffer[] = [];
       const errorOutput: Buffer[] = [];
       let size = 0;
@@ -43,6 +44,8 @@ export class ProcessRunner {
       const stop = (t: ProcessException): void => {
         failure ??= t;
         this.tree.end(child);
+        child.stdout.destroy();
+        child.stderr.destroy();
       };
       const receive = (chunks: Buffer[], chunk: Buffer): void => {
         size += chunk.length;
@@ -55,6 +58,7 @@ export class ProcessRunner {
       child.stdout.on("data", (t: Buffer) => receive(output, t));
       child.stderr.on("data", (t: Buffer) => receive(errorOutput, t));
       child.on("error", t => stop(new ProcessNotStartedException(command, t)));
+      child.once("exit", () => this.tree.endRest(child));
       child.on("close", t => {
         clearTimeout(timer);
         if (failure === null)
@@ -69,6 +73,8 @@ export class ProcessRunner {
     this.report(Resources.formatRunning(path.basename(program), parameters, folder));
     return await new Promise<number>((resolve, reject) => {
       const child = spawn(program, parameters, { cwd: folder, stdio: Resources.inheritedStdio, env: environment ?? process.env, detached: timeout !== null && this.tree.isGrouped });
+      if (timeout !== null)
+        this.tree.hold(child);
       let failure: ProcessException | null = null;
       const timer = timeout === null ? null : setTimeout(() => {
         failure = new ProcessTimeoutException(program, timeout);
