@@ -14,23 +14,25 @@ import type { ProcessRunner } from "./process-runner.ts";
 export class NpmCommand {
   private readonly runner: ProcessRunner;
   private readonly environment: NodeJS.ProcessEnv;
-  private readonly report: (line: string) => void;
 
-  public constructor(runner: ProcessRunner, environment: NodeJS.ProcessEnv, report: (line: string) => void) {
+  public constructor(runner: ProcessRunner, environment: NodeJS.ProcessEnv) {
     this.runner = runner;
     this.environment = environment;
-    this.report = report;
+  }
+
+  public static limit(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    return {
+      ...environment,
+      [Resources.npmFetchTimeoutVariable]: Resources.npmFetchTimeout,
+      [Resources.npmFetchRetriesVariable]: Resources.npmFetchRetries,
+      [Resources.npmFetchRetryMaxTimeoutVariable]: Resources.npmFetchRetryMaxTimeout
+    };
   }
 
   public async runAsync(npmArguments: readonly string[], directory: string): Promise<ProcessResult> {
     const npm = this.environment[Resources.npmPathVariable];
     if (npm === undefined || npm.length === 0)
       throw new NpmUnavailableException();
-    this.report(Resources.formatRunningNpm(npmArguments, directory));
-    return this.runner.captureAsync(process.execPath, [npm, ...npmArguments], directory, Resources.npmTimeout, {
-      ...this.environment,
-      [Resources.npmFetchTimeoutVariable]: Resources.npmFetchTimeout,
-      [Resources.npmFetchRetriesVariable]: Resources.npmFetchRetries
-    });
+    return this.runner.captureAsync(process.execPath, [npm, ...npmArguments], directory, Resources.npmTimeout, NpmCommand.limit(this.environment));
   }
 }

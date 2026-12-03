@@ -18,8 +18,8 @@ import { WorkspaceBuild } from "./services/workspace-build.ts";
 
 const root = path.dirname(import.meta.dirname);
 const layout = new PackageLayout(root);
-const runner = new ProcessRunner();
 const report = (line: string): void => console.error(line);
+const runner = new ProcessRunner(report);
 const options = process.argv.slice(Resources.argumentsStart);
 
 if (options.includes(Resources.listCopiesOption)) {
@@ -38,4 +38,4 @@ else if (!existsSync(path.join(root, Resources.dependenciesFolder)) && (process.
   process.exitCode = Resources.failureExitCode;
 }
 else
-  process.exitCode = await new WorkspaceBuild(root, layout, runner, new NpmCommand(runner, process.env, report), process.env, report).runAsync();
+  process.exitCode = await new WorkspaceBuild(root, layout, runner, new NpmCommand(runner, process.env), process.env, report).runAsync();

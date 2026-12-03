@@ -7,6 +7,7 @@
  */
 
 import { spawn } from "node:child_process";
+import path from "node:path";
 
 import { ProcessNotStartedException } from "../exceptions/process-not-started.exception.ts";
 import { ProcessOutputTooLongException } from "../exceptions/process-output-too-long.exception.ts";
@@ -16,7 +17,14 @@ import { ProcessResult } from "../models/process-result.ts";
 import { Resources } from "../resources.ts";
 
 export class ProcessRunner {
+  private readonly report: (line: string) => void;
+
+  public constructor(report: (line: string) => void) {
+    this.report = report;
+  }
+
   public captureAsync(command: string, commandArguments: readonly string[], directory: string, timeout: number, environment?: NodeJS.ProcessEnv): Promise<ProcessResult> {
+    this.report(Resources.formatRunning(path.basename(command), commandArguments, directory));
     return new Promise<ProcessResult>((resolve, reject) => {
       const child = spawn(command, [...commandArguments], {
         cwd: directory,
@@ -54,11 +62,28 @@ export class ProcessRunner {
     });
   }
 
-  public async runAsync(program: string, parameters: readonly string[], folder: string): Promise<number> {
+  public async runAsync(program: string, parameters: readonly string[], folder: string, timeout: number | null, environment?: NodeJS.ProcessEnv): Promise<number> {
+    this.report(Resources.formatRunning(path.basename(program), parameters, folder));
     return await new Promise<number>((resolve, reject) => {
-      const child = spawn(program, parameters, { cwd: folder, stdio: Resources.inheritedStdio });
-      child.once("error", reject);
-      child.once("exit", (code, signal) => resolve(code ?? (signal === null ? Resources.failureExitCode : Resources.signalExitBase)));
+      const child = spawn(program, parameters, { cwd: folder, stdio: Resources.inheritedStdio, env: environment ?? process.env });
+      let failure: ProcessException | null = null;
+      const timer = timeout === null ? null : setTimeout(() => {
+        failure = new ProcessTimeoutException(program, timeout);
+        child.kill();
+      }, timeout);
+      child.once("error", t => {
+        if (timer !== null)
+          clearTimeout(timer);
+        reject(t);
+      });
+      child.once("exit", (code, signal) => {
+        if (timer !== null)
+          clearTimeout(timer);
+        if (failure === null)
+          resolve(code ?? (signal === null ? Resources.failureExitCode : Resources.signalExitBase));
+        else
+          reject(failure);
+      });
     });
   }
 }

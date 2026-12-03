@@ -207,7 +207,7 @@ export class TestRun {
       ...reporters,
       ...Resources.formatRecordReporterOptions(reporter, this.recordsFile),
       ...files
-    ], this.root);
+    ], this.root, null);
   }
 
   private async readRecordsAsync(exitCode: number): Promise<readonly TestRecord[]> {

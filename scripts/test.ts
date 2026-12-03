@@ -12,4 +12,4 @@ import { Resources } from "./resources.ts";
 import { ProcessRunner } from "./services/process-runner.ts";
 import { TestRun } from "./services/test-run.ts";
 
-process.exitCode = await new TestRun(path.dirname(import.meta.dirname), new ProcessRunner(), t => console.error(t)).runAsync(process.argv.slice(Resources.argumentsStart));
+process.exitCode = await new TestRun(path.dirname(import.meta.dirname), new ProcessRunner(t => console.error(t)), t => console.error(t)).runAsync(process.argv.slice(Resources.argumentsStart));

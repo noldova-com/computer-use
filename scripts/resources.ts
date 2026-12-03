@@ -154,9 +154,12 @@ export class Resources {
 
   public static readonly npmTimeout: number = 600_000;
   public static readonly npmFetchTimeoutVariable: string = "npm_config_fetch_timeout";
-  public static readonly npmFetchTimeout: string = "60000";
+  public static readonly npmFetchTimeout: string = "30000";
   public static readonly npmFetchRetriesVariable: string = "npm_config_fetch_retries";
-  public static readonly npmFetchRetries: string = "3";
+  public static readonly npmFetchRetries: string = "2";
+  public static readonly npmFetchRetryMaxTimeoutVariable: string = "npm_config_fetch_retry_maxtimeout";
+  public static readonly npmFetchRetryMaxTimeout: string = "20000";
+  public static readonly addonBuildTimeout: number = 300_000;
   public static readonly npmUnavailable: string = "npm_execpath is not set; run this through npm, such as npm run build or npm test.";
 
   public static readonly archivesFolder: string = "_packages";
@@ -286,8 +289,8 @@ export class Resources {
     return `${Resources.packageScope}${Resources.pathSeparator}${moduleId}${part}`;
   }
 
-  public static formatRunningNpm(npmArguments: readonly string[], directory: string): string {
-    return `Running npm ${npmArguments.join(" ")} in ${directory}`;
+  public static formatRunning(program: string, programArguments: readonly string[], directory: string): string {
+    return `Running ${[program, ...programArguments].join(" ")} in ${directory}`;
   }
 
   public static formatArchiveName(name: string, version: string): string {
