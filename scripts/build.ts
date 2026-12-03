@@ -18,8 +18,8 @@ import { WorkspaceBuild } from "./services/workspace-build.ts";
 
 const root = path.dirname(import.meta.dirname);
 const layout = new PackageLayout(root);
-const runner = new ProcessRunner();
 const report = (line: string): void => console.error(line);
+const runner = new ProcessRunner(report);
 const options = process.argv.slice(Resources.argumentsStart);
 
 if (options.includes(Resources.listCopiesOption)) {

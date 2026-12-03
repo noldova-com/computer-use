@@ -123,7 +123,7 @@ export class AddonBuild {
     }, null, Resources.jsonIndent)}${Resources.lineBreak}`);
 
     const headers = path.join(this.root, ...Resources.addonHeaderSegments);
-    if (await this.runner.runAsync(process.execPath, [nodeGyp, ...Resources.addonRebuildArguments, headers], work) !== Resources.successExitCode) {
+    if (await this.runner.runAsync(process.execPath, [nodeGyp, ...Resources.addonRebuildArguments, headers], work, Resources.addonBuildTimeout) !== Resources.successExitCode) {
       this.report(Resources.formatAddonBuildFailed(part.folder, addon, platformTarget));
       return false;
     }

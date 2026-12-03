@@ -153,6 +153,20 @@ export class Resources {
   public static readonly kitAccentPattern: RegExp = /(?:^|[\s;])--nol-accent\s*:\s*(#[0-9A-Fa-f]{6})\s*;/;
 
   public static readonly npmTimeout: number = 600_000;
+  public static readonly npmFetchTimeoutVariable: string = "npm_config_fetch_timeout";
+  public static readonly npmFetchTimeout: string = "30000";
+  public static readonly npmFetchRetriesVariable: string = "npm_config_fetch_retries";
+  public static readonly npmFetchRetries: string = "2";
+  public static readonly npmFetchRetryMaxTimeoutVariable: string = "npm_config_fetch_retry_maxtimeout";
+  public static readonly npmFetchRetryMaxTimeout: string = "20000";
+  public static readonly addonBuildTimeout: number = 300_000;
+  public static readonly systemRootVariable: string = "SystemRoot";
+  public static readonly defaultSystemRoot: string = "C:/Windows";
+  public static readonly taskkillSegments: readonly string[] = ["System32", "taskkill.exe"];
+  public static readonly taskkillTreeArguments: readonly string[] = ["/T", "/F", "/PID"];
+  public static readonly taskkillTimeout: number = 10_000;
+  public static readonly killSignal: NodeJS.Signals = "SIGKILL";
+  public static readonly stopSignals: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
   public static readonly npmUnavailable: string = "npm_execpath is not set; run this through npm, such as npm run build or npm test.";
 
   public static readonly archivesFolder: string = "_packages";
@@ -280,6 +294,10 @@ export class Resources {
 
   public static formatPackageName(moduleId: string, part: string): string {
     return `${Resources.packageScope}${Resources.pathSeparator}${moduleId}${part}`;
+  }
+
+  public static formatRunning(program: string, programArguments: readonly string[], directory: string): string {
+    return `Running ${[program, ...programArguments].join(" ")} in ${directory}`;
   }
 
   public static formatArchiveName(name: string, version: string): string {

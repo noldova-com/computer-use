@@ -20,10 +20,19 @@ export class NpmCommand {
     this.environment = environment;
   }
 
+  public static limit(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    return {
+      ...environment,
+      [Resources.npmFetchTimeoutVariable]: Resources.npmFetchTimeout,
+      [Resources.npmFetchRetriesVariable]: Resources.npmFetchRetries,
+      [Resources.npmFetchRetryMaxTimeoutVariable]: Resources.npmFetchRetryMaxTimeout
+    };
+  }
+
   public async runAsync(npmArguments: readonly string[], directory: string): Promise<ProcessResult> {
     const npm = this.environment[Resources.npmPathVariable];
     if (npm === undefined || npm.length === 0)
       throw new NpmUnavailableException();
-    return this.runner.captureAsync(process.execPath, [npm, ...npmArguments], directory, Resources.npmTimeout);
+    return this.runner.captureAsync(process.execPath, [npm, ...npmArguments], directory, Resources.npmTimeout, NpmCommand.limit(this.environment));
   }
 }

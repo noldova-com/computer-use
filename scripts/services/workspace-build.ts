@@ -16,7 +16,7 @@ import { AddonBuild } from "./addon-build.ts";
 import { Git } from "./git.ts";
 import { JxaBuild } from "./jxa-build.ts";
 import { KitAccentBuild } from "./kit-accent-build.ts";
-import type { NpmCommand } from "./npm-command.ts";
+import { NpmCommand } from "./npm-command.ts";
 import { PackageBuild } from "./package-build.ts";
 import { PackageInstall } from "./package-install.ts";
 import type { PackageLayout } from "./package-layout.ts";
@@ -45,7 +45,7 @@ export class WorkspaceBuild {
   public async runAsync(): Promise<number> {
     const installed = existsSync(path.join(this.root, Resources.dependenciesFolder))
       ? Resources.successExitCode
-      : await this.runner.runAsync(process.execPath, [this.environment[Resources.npmPathVariable] ?? "", ...Resources.cleanInstallArguments], this.root);
+      : await this.runner.runAsync(process.execPath, [this.environment[Resources.npmPathVariable] ?? "", ...Resources.cleanInstallArguments], this.root, Resources.npmTimeout, NpmCommand.limit(this.environment));
     if (installed !== Resources.successExitCode)
       return installed;
     const released = PackagePacker.releaseCommitOf(this.environment);

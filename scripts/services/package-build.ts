@@ -35,7 +35,7 @@ export class PackageBuild {
     const projects = [...parts.map(t => path.posix.join(t.folder, Resources.testsFolder, Resources.projectFile)), ...Resources.sharedProjects];
     const failed: string[] = [];
     for (const project of projects)
-      if (await this.runner.runAsync(process.execPath, [path.join(this.root, ...Resources.compilerSegments), Resources.projectOption, project], this.root) !== Resources.successExitCode)
+      if (await this.runner.runAsync(process.execPath, [path.join(this.root, ...Resources.compilerSegments), Resources.projectOption, project], this.root, Resources.compileTimeout) !== Resources.successExitCode)
         failed.push(project);
     for (const project of failed)
       this.report(Resources.formatProjectTypeCheckFailed(project));
