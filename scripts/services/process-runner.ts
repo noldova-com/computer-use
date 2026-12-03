@@ -15,9 +15,11 @@ import { ProcessTimeoutException } from "../exceptions/process-timeout.exception
 import type { ProcessException } from "../exceptions/process.exception.ts";
 import { ProcessResult } from "../models/process-result.ts";
 import { Resources } from "../resources.ts";
+import { ProcessTree } from "./process-tree.ts";
 
 export class ProcessRunner {
   private readonly report: (line: string) => void;
+  private readonly tree: ProcessTree = new ProcessTree();
 
   public constructor(report: (line: string) => void) {
     this.report = report;
@@ -31,7 +33,8 @@ export class ProcessRunner {
         shell: false,
         stdio: [Resources.ignoredStdio, Resources.pipedStdio, Resources.pipedStdio],
         windowsHide: true,
-        env: environment ?? process.env
+        env: environment ?? process.env,
+        detached: this.tree.isGrouped
       });
       const output: Buffer[] = [];
       const errorOutput: Buffer[] = [];
@@ -39,7 +42,7 @@ export class ProcessRunner {
       let failure: ProcessException | null = null;
       const stop = (t: ProcessException): void => {
         failure ??= t;
-        child.kill();
+        this.tree.end(child);
       };
       const receive = (chunks: Buffer[], chunk: Buffer): void => {
         size += chunk.length;
@@ -65,11 +68,11 @@ export class ProcessRunner {
   public async runAsync(program: string, parameters: readonly string[], folder: string, timeout: number | null, environment?: NodeJS.ProcessEnv): Promise<number> {
     this.report(Resources.formatRunning(path.basename(program), parameters, folder));
     return await new Promise<number>((resolve, reject) => {
-      const child = spawn(program, parameters, { cwd: folder, stdio: Resources.inheritedStdio, env: environment ?? process.env });
+      const child = spawn(program, parameters, { cwd: folder, stdio: Resources.inheritedStdio, env: environment ?? process.env, detached: timeout !== null && this.tree.isGrouped });
       let failure: ProcessException | null = null;
       const timer = timeout === null ? null : setTimeout(() => {
         failure = new ProcessTimeoutException(program, timeout);
-        child.kill();
+        this.tree.end(child);
       }, timeout);
       child.once("error", t => {
         if (timer !== null)

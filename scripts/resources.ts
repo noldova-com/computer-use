@@ -160,6 +160,12 @@ export class Resources {
   public static readonly npmFetchRetryMaxTimeoutVariable: string = "npm_config_fetch_retry_maxtimeout";
   public static readonly npmFetchRetryMaxTimeout: string = "20000";
   public static readonly addonBuildTimeout: number = 300_000;
+  public static readonly systemRootVariable: string = "SystemRoot";
+  public static readonly defaultSystemRoot: string = "C:/Windows";
+  public static readonly taskkillSegments: readonly string[] = ["System32", "taskkill.exe"];
+  public static readonly taskkillTreeArguments: readonly string[] = ["/T", "/F", "/PID"];
+  public static readonly taskkillTimeout: number = 10_000;
+  public static readonly killSignal: NodeJS.Signals = "SIGKILL";
   public static readonly npmUnavailable: string = "npm_execpath is not set; run this through npm, such as npm run build or npm test.";
 
   public static readonly archivesFolder: string = "_packages";
