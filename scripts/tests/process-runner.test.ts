@@ -32,7 +32,7 @@ class GrandchildProbe {
   }
 
   public static script(file: string, grandchildOutput: string): string {
-    return `const c = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => undefined, 1000)"], { stdio: ${JSON.stringify(grandchildOutput)} }); require("node:fs").writeFileSync(${JSON.stringify(file)}, process.pid + " " + c.pid);`;
+    return `const c = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => undefined, 1000)"], { stdio: ${JSON.stringify(grandchildOutput)} }); c.unref(); require("node:fs").writeFileSync(${JSON.stringify(file)}, process.pid + " " + c.pid);`;
   }
 
   public static async processIdsAsync(file: string): Promise<readonly number[]> {
