@@ -126,7 +126,7 @@ describe("ProcessRunner", () => {
     }
   });
 
-  it("settles a kept command that exits while a process it started still holds its output, ending that process where it can", async () => {
+  it("reads a kept command's output to its end when it exits leaving a process it started, which ends with it on Linux and macOS", async () => {
     const folder = await mkdtemp(path.join(os.tmpdir(), "process-tree-"));
     const file = path.join(folder, "ids.txt");
     const runner = new ProcessRunner(() => undefined);
@@ -136,7 +136,7 @@ describe("ProcessRunner", () => {
         .then(t => t.text, (t: unknown) => t instanceof ProcessTimeoutException ? "timed out" : String(t));
       ids = await GrandchildProbe.processIdsAsync(file);
 
-      assert.equal(await result, process.platform === "win32" ? "timed out" : "kept");
+      assert.equal(await result, "kept");
       assert.equal(process.platform === "win32" || await GrandchildProbe.isGoneAsync(ids[1] ?? 0), true);
     }
     finally {
