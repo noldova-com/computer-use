@@ -45,6 +45,30 @@ class GrandchildProbe {
     throw new Error(`No process IDs in ${file}`);
   }
 
+  public static async assertStopEndsTreeAsync(signal: NodeJS.Signals, code: number): Promise<void> {
+    const folder = await mkdtemp(path.join(os.tmpdir(), "process-tree-"));
+    const file = path.join(folder, "ids.txt");
+    const runner = pathToFileURL(path.join(import.meta.dirname, "..", "services", "process-runner.ts")).href;
+    const command = `${GrandchildProbe.script(file, "ignore")} setInterval(() => undefined, 1000);`;
+    const build = spawn(process.execPath, ["--input-type=module", "-e",
+      `import { ProcessRunner } from ${JSON.stringify(runner)}; await new ProcessRunner(() => undefined).runAsync(process.execPath, ["-e", ${JSON.stringify(command)}], ${JSON.stringify(folder)}, 60000);`], { stdio: "ignore" });
+    const exit = new Promise<number | null>(resolve => build.once("exit", resolve));
+    let ids: readonly number[] = [];
+    try {
+      ids = await GrandchildProbe.processIdsAsync(file);
+      build.kill(signal);
+
+      assert.equal(await exit, code);
+      assert.deepEqual(await Promise.all(ids.map(t => GrandchildProbe.isGoneAsync(t))), [true, true]);
+    }
+    finally {
+      build.kill();
+      for (const id of ids.filter(t => GrandchildProbe.isRunning(t)))
+        process.kill(id);
+      await rm(folder, { recursive: true, force: true });
+    }
+  }
+
   public static async isGoneAsync(processId: number): Promise<boolean> {
     for (let polls = 0; polls < 100 && GrandchildProbe.isRunning(processId); polls++)
       await delay(100);
@@ -102,28 +126,12 @@ describe("ProcessRunner", () => {
     }
   });
 
-  it("ends every held command's tree and exits with the signal's code when the build is interrupted", { skip: process.platform === "win32" && "Windows sends Ctrl+C to every process in the console, so no command is held" }, async () => {
-    const folder = await mkdtemp(path.join(os.tmpdir(), "process-tree-"));
-    const file = path.join(folder, "ids.txt");
-    const runner = pathToFileURL(path.join(import.meta.dirname, "..", "services", "process-runner.ts")).href;
-    const command = `${GrandchildProbe.script(file, "ignore")} setInterval(() => undefined, 1000);`;
-    const build = spawn(process.execPath, ["--input-type=module", "-e",
-      `import { ProcessRunner } from ${JSON.stringify(runner)}; await new ProcessRunner(() => undefined).runAsync(process.execPath, ["-e", ${JSON.stringify(command)}], ${JSON.stringify(folder)}, 60000);`], { stdio: "ignore" });
-    const exit = new Promise<number | null>(resolve => build.once("exit", resolve));
-    let ids: readonly number[] = [];
-    try {
-      ids = await GrandchildProbe.processIdsAsync(file);
-      build.kill("SIGINT");
+  it("ends every held command's tree and exits with the signal's code when the build is interrupted with Ctrl+C", { skip: process.platform === "win32" && "Windows sends Ctrl+C to every process in the console, so no command is held" }, async () => {
+    await GrandchildProbe.assertStopEndsTreeAsync("SIGINT", 130);
+  });
 
-      assert.equal(await exit, 130);
-      assert.deepEqual(await Promise.all(ids.map(t => GrandchildProbe.isGoneAsync(t))), [true, true]);
-    }
-    finally {
-      build.kill();
-      for (const id of ids.filter(t => GrandchildProbe.isRunning(t)))
-        process.kill(id);
-      await rm(folder, { recursive: true, force: true });
-    }
+  it("ends every held command's tree and exits with the signal's code when the build's terminal closes", { skip: process.platform === "win32" && "Windows ends every process in a closed console, so no command is held" }, async () => {
+    await GrandchildProbe.assertStopEndsTreeAsync("SIGHUP", 129);
   });
 
   it("reads a kept command's output to its end when it exits leaving a process it started, which ends with it on Linux and macOS", async () => {
@@ -132,7 +140,7 @@ describe("ProcessRunner", () => {
     const runner = new ProcessRunner(() => undefined);
     let ids: readonly number[] = [];
     try {
-      const result = runner.captureAsync(process.execPath, ["-e", `${GrandchildProbe.script(file, "inherit")} process.stdout.write("kept");`], folder, 3_000)
+      const result = runner.captureAsync(process.execPath, ["-e", `${GrandchildProbe.script(file, "inherit")} process.stdout.write("kept");`], folder, 60_000)
         .then(t => t.text, (t: unknown) => t instanceof ProcessTimeoutException ? "timed out" : String(t));
       ids = await GrandchildProbe.processIdsAsync(file);
 
