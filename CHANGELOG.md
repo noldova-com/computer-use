@@ -4,6 +4,13 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.4
+
+- The packages take Noldova Desktop's `@noldova/desktop.*` at `>=0.0.44 <0.1.0`, up from `>=0.0.17`, and `module.json` names `>=0.0.44 <0.1.0` as its `noldovaDesktop` range (the desktop pin pull requests from #92 to #159).
+- They take context's `@noldova/context.exceptions` and `@noldova/context.json` at `>=0.0.20 <0.1.0`, up from `>=0.0.12` (#128, #132), and the window package's optional `@angular/core` at `>=22.3.3 <23.0.0`, up from `>=22.3.0`.
+- `@noldova/computer-use.window` depends on Noldova Desktop's packages at 0.0.44 and on the UI kit, `@noldova/ui.components.angular`, at 0.0.74, up from 0.0.33 (#100, #135, #139, #159).
+- Nothing else in the packages changed since 0.0.3.
+
 ## 0.0.3
 
 - The packages take Noldova Desktop's `@noldova/desktop.*` at `>=0.0.17 <0.1.0`, context's `@noldova/context.exceptions` and `@noldova/context.json` at `>=0.0.12 <0.1.0`, and the window package's optional `@angular/core` at `>=22.3.0 <23.0.0`; `module.json` names `>=0.0.17 <0.1.0` as its `noldovaDesktop` range.
