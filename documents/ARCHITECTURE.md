@@ -237,6 +237,7 @@ A value from the macOS backend that the runtime can't use has its own class, so 
 The macOS input process is a classic `osascript` script, outside Node, so it can't import `@noldova/context.exceptions` and is outside the rule that a package throws only its own exceptions: it throws plain errors, with texts from its own `Resources` class.
 None reaches a caller as it is: only its text crosses the process boundary, on the process's answer line, and `MacScriptProcess` wraps each in `MacScriptFailedException`, which keeps the method and the script's text as its facts, `method` and `scriptMessage`, and formats its message from the runtime's resources.
 The script refuses a request's malformed fields, by type and range, before it acts.
+The process also writes a line once its script is loaded and one as it begins each request, so `MacScriptTimedOutException` says how long before the end the process started, was ready and began the call, or that it hadn't.
 
 The protocol's exceptions write out their `name`, since the window part ships minified.
 
@@ -621,6 +622,7 @@ The published registry differs from what section 4 asked for in ways the module 
      The process runs `jxa/mac-desktop.js`, which the build compiles from the runtime's `src/jxa/mac-desktop.ts`, typed against the runtime's models of its answers and the bridge's globals that `src/jxa/jxa-bridge.d.ts` declares.
      macOS runs it as a classic script with no imports, so it can't read the runtime's `Resources`, and keeps its own texts and numbers in a `Resources` class at its top; its errors reach the runtime as text only ([Failures](#failures)).
      `osascript` runs it as a child of the runtime, so macOS checks the runtime's responsible process for its grants; it reads one JSON request a line, answers each with one line, and checks the target and sends the input in one step.
+     The runtime ends a process that doesn't answer a call within 10 seconds, so no call's work grows with the Mac: the app list reads the apps' paths in one call, then describes the apps 16 at a time, each once, and another call, such as the border's, runs between them.
      The runtime starts it on the first call that needs it; the module needs no entitlement and no Info.plist key, since neither it nor `screencapture` is native code of the module's.
      The runtime package lists the script under `noldovaDesktop.unpacked`, so a packaged app keeps a copy of it outside its `app.asar` archive, which `osascript` can't read, and the module runs that copy through `PackagedPath.unpacked`.
      Before each capture and each input, the module checks the Screen Recording grant through Core Graphics and the Accessibility grant through the Accessibility API.

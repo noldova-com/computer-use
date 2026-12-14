@@ -9,10 +9,12 @@
 const readline = require("node:readline");
 
 const lines = readline.createInterface({ input: process.stdin });
+process.stdout.write(`${JSON.stringify({ ready: true })}\n`);
 lines.on("line", line => {
   const request = JSON.parse(line);
   const isAscii = /^[\x20-\x7e]*$/u.test(line);
   const reply = value => process.stdout.write(`${JSON.stringify(value)}\n`);
+  reply({ begun: request.id });
   switch (request.method) {
     case "echo":
       reply({ id: request.id, result: { parameters: request.parameters, isAscii } });

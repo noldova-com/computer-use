@@ -35,7 +35,7 @@ const MAX_LINE_LENGTH = 4 * 1024 * 1024;
 const ECHOED = { parameters: {}, isAscii: true };
 
 before(() => {
-  mock.timers.enable({ apis: ["setTimeout"] });
+  mock.timers.enable({ apis: ["Date", "setTimeout"] });
 });
 
 after(() => {
@@ -248,7 +248,7 @@ describe("MacScriptProcess", { concurrency: true }, () => {
 
 describe("MacScriptProcess, on the test's clock", () => {
   it("ends the process when a call isn't answered in time, failing every waiting call, and starts a new one at the next call", () => withProcessAsync(async (channel, starter) => {
-    const expected = "The macOS input process didn't answer hang within 10000 ms, so it was ended.";
+    const expected = "The macOS input process didn't answer hang within 10000 ms, so it was ended. It had started 1 ms earlier, was ready 1 ms earlier and had begun hang 1 ms earlier.";
     const hangs = Promise.all([channel.callAsync("hang", {}), channel.callAsync("hang", {})].map(async t => await assertEndedAsync(t, MacScriptTimedOutException, expected)));
     let settled = false;
     const settle = (): void => {
@@ -268,10 +268,32 @@ describe("MacScriptProcess, on the test's clock", () => {
   it("fails a call whose program doesn't start within the call's limit", async () => {
     const channel = new MacScriptProcess({ log: { write: () => undefined }, startProcessAsync: () => new Promise<never>(() => undefined) }, process.execPath, [script], TIMEOUT_MS);
     const echo = channel.callAsync("echo", {});
-    const call = assertEndedAsync(echo, MacScriptTimedOutException, "The macOS input process didn't answer echo within 10000 ms, so it was ended.");
+    const call = assertEndedAsync(echo, MacScriptTimedOutException, "The macOS input process didn't answer echo within 10000 ms, so it was ended. It hadn't started.");
 
     mock.timers.tick(TIMEOUT_MS);
     await call;
     await assert.rejects(echo, { method: "echo", timeoutMs: TIMEOUT_MS });
+  });
+
+  it("says since when a process that never got ready had been starting", async () => {
+    const starter = new ProgramStarterDouble();
+    const starts: Promise<OwnedProcess>[] = [];
+    const channel = new MacScriptProcess({
+      log: starter.log,
+      startProcessAsync: request => {
+        const start = starter.startProcessAsync(request);
+        starts.push(start);
+
+        return start;
+      }
+    }, process.execPath, ["-e", "process.stdin.resume()"], TIMEOUT_MS);
+    const call = assertEndedAsync(channel.callAsync("listApps", {}), MacScriptTimedOutException,
+      "The macOS input process didn't answer listApps within 10000 ms, so it was ended. It had started 9000 ms earlier and wasn't ready.");
+
+    mock.timers.tick(1000);
+    await Promise.all(starts);
+    mock.timers.tick(TIMEOUT_MS - 1000);
+    await call;
+    await channel.closeAsync();
   });
 });

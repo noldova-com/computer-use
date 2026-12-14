@@ -15,6 +15,7 @@ export interface IMacScriptMethods {
   readonly listWindows: string;
   readonly readWindow: string;
   readonly listApps: string;
+  readonly describeApps: string;
   readonly describeBundle: string;
   readonly startWatch: string;
   readonly pollWatch: string;

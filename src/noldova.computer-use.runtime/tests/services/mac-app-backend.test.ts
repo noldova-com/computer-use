@@ -26,13 +26,29 @@ describe("the macOS backend's apps", () => {
     const { channel, backend } = MacBackendHarness.start();
     channel.answers.set("listApps", {
       host: "com.example.Host",
-      running: [{ bundleId: "com.example.Notes", name: "Notes" }, { bundleId: "com.example.host", name: "Host" }],
-      installed: [{ bundleId: "com.example.notes", name: "Notes again" }, { bundleId: "com.example.maps", name: "Maps" }]
+      running: ["/Applications/Notes.app", "/Applications/Host.app"],
+      installed: ["/Applications/Notes.app", "/Applications/Old/Notes.app", "/Applications/Maps.app"]
+    });
+    const described: ReadonlyMap<unknown, object> = new Map([
+      ["/Applications/Notes.app", { bundleId: "com.example.Notes", name: "Notes" }],
+      ["/Applications/Host.app", { bundleId: "com.example.host", name: "Host" }],
+      ["/Applications/Old/Notes.app", { bundleId: "com.example.notes", name: "Notes again" }],
+      ["/Applications/Maps.app", { bundleId: "com.example.maps", name: "Maps" }]
+    ]);
+    channel.answers.setBy("describeApps", t => {
+      const paths = t.get("paths");
+      assert.ok(Array.isArray(paths));
+
+      return paths.map(path => described.get(path));
     });
 
     const apps = await backend.apps.listAppsAsync(HangGuard.signal());
 
     assert.deepEqual(channel.named("listApps"), [{ hostPath: "/Applications/Host.app" }]);
+    assert.deepEqual(channel.named("describeApps"), [
+      { paths: ["/Applications/Notes.app", "/Applications/Host.app"] },
+      { paths: ["/Applications/Old/Notes.app", "/Applications/Maps.app"] }
+    ]);
     assert.deepEqual(apps.map(t => [t.identity.id, t.name, t.publisher, t.isRunning, t.isHost]), [
       ["com.example.notes", "Notes", null, true, false],
       ["com.example.host", "Host", null, true, true],
@@ -42,9 +58,41 @@ describe("the macOS backend's apps", () => {
 
   it("marks no app as the host outside any app bundle", async () => {
     const { channel, backend } = MacBackendHarness.start();
-    channel.answers.set("listApps", { host: "", running: [{ bundleId: "com.example.notes", name: "Notes" }], installed: [] });
+    channel.answers.set("listApps", { host: "", running: ["/Applications/Notes.app"], installed: [] });
+    channel.answers.set("describeApps", [{ bundleId: "com.example.notes", name: "Notes" }]);
 
     assert.deepEqual((await backend.apps.listAppsAsync(HangGuard.signal())).map(t => t.isHost), [false]);
+  });
+
+  it("describes many installed apps in several calls, so no call's time grows with the number of apps and another call waits for a few apps at most", async () => {
+    const { channel, backend } = MacBackendHarness.start();
+    const paths = Array.from({ length: 87 }, (_, i) => `/Applications/App ${i}.app`);
+    channel.answers.set("listApps", { host: "", running: [], installed: paths });
+    channel.answers.setBy("describeApps", t => {
+      const asked = t.get("paths");
+      assert.ok(Array.isArray(asked) && asked.length <= 16);
+
+      return asked.map(path => ({ bundleId: `com.example.app-${paths.indexOf(path)}`, name: path }));
+    });
+
+    const apps = await backend.apps.listAppsAsync(HangGuard.signal());
+
+    assert.deepEqual(apps.map(t => t.name), paths);
+    assert.equal(channel.named("describeApps").length, 6);
+  });
+
+  it("describes no further apps once the call has ended", async () => {
+    const { channel, backend } = MacBackendHarness.start();
+    const controller = new AbortController();
+    channel.answers.set("listApps", { host: "", running: [], installed: Array.from({ length: 40 }, (_, i) => `/Applications/App ${i}.app`) });
+    channel.answers.setBy("describeApps", () => {
+      controller.abort();
+
+      return [];
+    });
+
+    await assert.rejects(backend.apps.listAppsAsync(controller.signal), { name: "AbortError" });
+    assert.equal(channel.named("describeApps").length, 1);
   });
 
   it("lists nothing once the call has ended", async () => {

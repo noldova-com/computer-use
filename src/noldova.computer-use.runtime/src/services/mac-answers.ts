@@ -50,8 +50,12 @@ export class MacAnswers {
 
   public static isAppList(value: unknown): value is IMacAppListJson {
     return MacAnswers.isFields(value) && typeof value[Resources.macHostField] === "string"
-      && MacAnswers.isListOf(value[Resources.macRunningField], t => MacAnswers.isApp(t))
-      && MacAnswers.isListOf(value[Resources.macInstalledField], t => MacAnswers.isApp(t));
+      && MacAnswers.isListOf(value[Resources.macRunningField], t => typeof t === "string")
+      && MacAnswers.isListOf(value[Resources.macInstalledField], t => typeof t === "string");
+  }
+
+  public static isApps(value: unknown): value is readonly IMacAppJson[] {
+    return MacAnswers.isListOf(value, t => MacAnswers.isApp(t));
   }
 
   public static isAppDescriptionOrNull(value: unknown): value is IMacAppDescriptionJson | null {

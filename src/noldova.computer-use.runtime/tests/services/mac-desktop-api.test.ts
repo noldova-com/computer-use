@@ -37,4 +37,12 @@ describe("the macOS input process's methods", () => {
       await assert.rejects(readAsync(backend, HangGuard.signal()), { message: `The macOS input process answered ${method} with a value the module can't read.`, method });
       assert.deepEqual(channel.calls.map(t => t.method), [method, method]);
     });
+
+  it("fails describeApps on an answer it can't read, naming the method", async () => {
+    const { channel, backend } = MacBackendHarness.start();
+    channel.answers.set("listApps", { host: "", running: ["/Applications/Notes.app"], installed: [] });
+    channel.answers.set("describeApps", [{ bundleId: "com.example.notes" }]);
+
+    await assert.rejects(backend.apps.listAppsAsync(HangGuard.signal()), (error: unknown) => error instanceof MacAnswerUnreadableException && error.method === "describeApps");
+  });
 });

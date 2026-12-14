@@ -434,14 +434,51 @@ export declare abstract class MacScriptEndedException extends MacDesktopExceptio
 }
 
 /**
+ * How far the macOS input process had got with a call when the call's time ran out.
+ *
+ * @example
+ * ```ts
+ * import { MacScriptProgress } from "@noldova/computer-use.runtime/macos";
+ *
+ * const loading = new MacScriptProgress(9_900, null, null);
+ * console.log(loading.startedMs, loading.readyMs);
+ * ```
+ */
+export declare class MacScriptProgress {
+  /**
+   * How long ago the process began the call, in milliseconds, or null when it hadn't begun it.
+   */
+  public readonly begunMs: number | null;
+
+  /**
+   * How long ago the process had loaded its script and could take calls, in milliseconds, or null when it hadn't.
+   */
+  public readonly readyMs: number | null;
+
+  /**
+   * How long ago the process started, in milliseconds, or null when it hadn't.
+   */
+  public readonly startedMs: number | null;
+
+  /**
+   * Creates the progress.
+   *
+   * @param startedMs How long ago the process started, in milliseconds, or null when it hadn't.
+   * @param readyMs How long ago the process had loaded its script and could take calls, in milliseconds, or null when it hadn't.
+   * @param begunMs How long ago the process began the call, in milliseconds, or null when it hadn't begun it.
+   */
+  public constructor(startedMs: number | null, readyMs: number | null, begunMs: number | null);
+}
+
+/**
  * Thrown when the macOS input process didn't answer a call in time, so it was ended.
  *
  * @example
  * ```ts
- * import { MacScriptTimedOutException } from "@noldova/computer-use.runtime/macos";
+ * import { MacScriptProgress, MacScriptTimedOutException } from "@noldova/computer-use.runtime/macos";
  *
- * const failure = new MacScriptTimedOutException("listWindows", 10_000);
- * console.log(failure.method, failure.timeoutMs);
+ * const failure = new MacScriptTimedOutException("listWindows", 10_000, new MacScriptProgress(9_900, null, null));
+ * console.log(failure.method, failure.timeoutMs, failure.progress.startedMs);
  * ```
  */
 export declare class MacScriptTimedOutException extends MacScriptEndedException {
@@ -449,6 +486,11 @@ export declare class MacScriptTimedOutException extends MacScriptEndedException 
    * The method that wasn't answered.
    */
   public readonly method: string;
+
+  /**
+   * How far the process had got with the call.
+   */
+  public readonly progress: MacScriptProgress;
 
   /**
    * How long the call waited, in milliseconds.
@@ -460,8 +502,9 @@ export declare class MacScriptTimedOutException extends MacScriptEndedException 
    *
    * @param method The method that wasn't answered.
    * @param timeoutMs How long the call waited, in milliseconds.
+   * @param progress How far the process had got with the call.
    */
-  public constructor(method: string, timeoutMs: number);
+  public constructor(method: string, timeoutMs: number, progress: MacScriptProgress);
 }
 
 /**

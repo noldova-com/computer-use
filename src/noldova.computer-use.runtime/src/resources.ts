@@ -25,6 +25,7 @@ import type { IMacWatchPollJson } from "./interfaces/i-mac-watch-poll-json.ts";
 import type { IMacWindowJson } from "./interfaces/i-mac-window-json.ts";
 import type { IMacWindowListJson } from "./interfaces/i-mac-window-list-json.ts";
 import type { IWindowsDesktopApi } from "./interfaces/i-windows-desktop-api.ts";
+import type { MacScriptProgress } from "./models/mac-script-progress.ts";
 import type { InputSchema } from "./types/input-schema.ts";
 
 export class Resources {
@@ -78,6 +79,7 @@ export class Resources {
   public static readonly privateFolderMode: number = 0o700;
   public static readonly maxProcessId: number = 2_147_483_647;
   public static readonly macScriptMaxLineLength: number = 4 * 1024 * 1024;
+  public static readonly macDescribedAppCount: number = 16;
   public static readonly macScriptMaxErrorLength: number = 4096;
   public static readonly macCaptureOptions: readonly string[] = ["-o", "-x", "-t", "png"];
   public static readonly decimalRadix: number = 10;
@@ -211,6 +213,7 @@ export class Resources {
     listWindows: "listWindows",
     readWindow: "readWindow",
     listApps: "listApps",
+    describeApps: "describeApps",
     describeBundle: "describeBundle",
     startWatch: "startWatch",
     pollWatch: "pollWatch",
@@ -994,8 +997,17 @@ export class Resources {
     return `A drag whose input process ended couldn't release its button and modifiers: ${message}`;
   }
 
-  public static formatMacScriptTimedOut(method: string, timeoutMs: number): string {
-    return `The macOS input process didn't answer ${method} within ${timeoutMs} ms, so it was ended.`;
+  public static formatMacScriptTimedOut(method: string, timeoutMs: number, progress: MacScriptProgress): string {
+    return `The macOS input process didn't answer ${method} within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;
+  }
+
+  private static formatMacScriptProgress(method: string, progress: MacScriptProgress): string {
+    if (progress.startedMs === null)
+      return "It hadn't started.";
+    if (progress.readyMs === null)
+      return `It had started ${progress.startedMs} ms earlier and wasn't ready.`;
+    return progress.begunMs === null ? `It had started ${progress.startedMs} ms earlier, was ready ${progress.readyMs} ms earlier and hadn't begun ${method}.`
+      : `It had started ${progress.startedMs} ms earlier, was ready ${progress.readyMs} ms earlier and had begun ${method} ${progress.begunMs} ms earlier.`;
   }
 
   public static formatInvalidMacBundleId(bundleId: string): string {

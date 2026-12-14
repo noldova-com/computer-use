@@ -24,7 +24,7 @@ import {
   RefusalReasonUnknownException,
   ScrollAmount
 } from "@noldova/computer-use.runtime";
-import { MacScriptClosedException, MacScriptFailedException, MacScriptTimedOutException, MacStopFolderFailedException } from "@noldova/computer-use.runtime/macos";
+import { MacScriptClosedException, MacScriptFailedException, MacScriptProgress, MacScriptTimedOutException, MacStopFolderFailedException } from "@noldova/computer-use.runtime/macos";
 import { ArgumentOutOfRangeException } from "@noldova/context.exceptions";
 
 import { HangGuard } from "./hang-guard.fixture.ts";
@@ -142,7 +142,7 @@ describe("the macOS backend's input", () => {
 
   it("releases a drag's button and modifiers through a new call when its input process ends during it, and throws that end", async () => {
     const { channel, backend, written } = MacBackendHarness.start();
-    const ended = new MacScriptTimedOutException("drag", 10_000);
+    const ended = new MacScriptTimedOutException("drag", 10_000, new MacScriptProgress(20_000, 19_000, 10_000));
     channel.answers.setBy("drag", () => {
       throw ended;
     });
@@ -200,7 +200,7 @@ describe("the macOS backend's input", () => {
 
   it("logs a release that fails after a drag's input process ends, and still throws that end", async () => {
     const { channel, backend, written } = MacBackendHarness.start();
-    const ended = new MacScriptTimedOutException("drag", 10_000);
+    const ended = new MacScriptTimedOutException("drag", 10_000, new MacScriptProgress(20_000, 19_000, 10_000));
     channel.answers.setBy("drag", () => {
       throw ended;
     });
