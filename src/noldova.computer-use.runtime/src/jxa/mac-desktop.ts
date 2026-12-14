@@ -206,6 +206,7 @@ class Resources {
   public static readonly framesField: string = "frames";
   public static readonly colorField: string = "color";
   public static readonly hostPathField: string = "hostPath";
+  public static readonly pathsField: string = "paths";
   public static readonly iconSizeField: string = "iconSize";
   public static readonly pointsField: string = "points";
   public static readonly stepsField: string = "steps";
@@ -422,6 +423,11 @@ interface IAnswer {
   readonly id: number | null;
   readonly result?: unknown;
   readonly error?: string;
+}
+
+interface IProgress {
+  readonly ready?: true;
+  readonly begun?: number;
 }
 
 ObjC.import("Foundation");
@@ -975,16 +981,29 @@ function readWindow(windowId: string): IMacStackedWindowJson | null {
   return frame === null ? null : { windowId, bundleId: readBundle(processId), ...frame };
 }
 
-function describeApp(url: IJxaURL): IMacAppJson | null {
+function readBundleId(url: IJxaURL): string | null {
   const bundle = $.NSBundle.bundleWithURL(url);
-  if (bundle.isNil())
-    return null;
-  const id = ObjC.unwrap(bundle.bundleIdentifier);
-  if (typeof id !== "string" || id === "")
-    return null;
-  const names = Resources.bundleNameKeys.map(t => ObjC.unwrap(bundle.objectForInfoDictionaryKey($(t))));
-  const name = names.find((t): t is string => typeof t === "string" && t.trim() !== "");
-  return { bundleId: id.toLowerCase(), name: name ?? ObjC.unwrap(url.lastPathComponent.stringByDeletingPathExtension) ?? "" };
+  const id = bundle.isNil() ? null : ObjC.unwrap(bundle.bundleIdentifier);
+  return typeof id !== "string" || id === "" ? null : id.toLowerCase();
+}
+
+function readBundleName(url: IJxaURL): string {
+  const bundle = $.NSBundle.bundleWithURL(url);
+  for (const key of Resources.bundleNameKeys) {
+    const name = ObjC.unwrap(bundle.objectForInfoDictionaryKey($(key)));
+    if (typeof name === "string" && name.trim() !== "")
+      return name;
+  }
+  return ObjC.unwrap(url.lastPathComponent.stringByDeletingPathExtension) ?? "";
+}
+
+function describeApp(url: IJxaURL): IMacAppJson | null {
+  const bundleId = readBundleId(url);
+  return bundleId === null ? null : { bundleId, name: readBundleName(url) };
+}
+
+function readPaths(urls: readonly IJxaURL[]): readonly string[] {
+  return urls.map(t => ObjC.unwrap(t.path)).filter((t): t is string => typeof t === "string" && t !== "");
 }
 
 function runningAppURLs(): IJxaURL[] {
@@ -1014,10 +1033,12 @@ function installedAppURLs(): IJxaURL[] {
 
 function listApps(hostPath: string): IMacAppListJson {
   deliverNotifications();
-  const running = runningAppURLs().map(describeApp).filter((t): t is IMacAppJson => t !== null);
-  const installed = installedAppURLs().map(describeApp).filter((t): t is IMacAppJson => t !== null);
-  const host = hostPath === "" ? null : describeApp($.NSURL.fileURLWithPath(hostPath));
-  return { host: host === null ? "" : host.bundleId, running, installed };
+  const host = hostPath === "" ? null : readBundleId($.NSURL.fileURLWithPath(hostPath));
+  return { host: host ?? "", running: readPaths(runningAppURLs()), installed: readPaths(installedAppURLs()) };
+}
+
+function describeApps(paths: readonly string[]): readonly IMacAppJson[] {
+  return paths.map(t => describeApp($.NSURL.fileURLWithPath(t))).filter((t): t is IMacAppJson => t !== null);
 }
 
 function describeBundle(bundleId: unknown, iconSize: unknown): IMacAppDescriptionJson | null {
@@ -1033,7 +1054,7 @@ function findBundle(bundleId: string): IJxaURL | null {
   if (!url.isNil())
     return url;
   const wanted = bundleId.toLowerCase();
-  return [...runningAppURLs(), ...installedAppURLs()].find(t => describeApp(t)?.bundleId === wanted) ?? null;
+  return [...runningAppURLs(), ...installedAppURLs()].find(t => readBundleId(t) === wanted) ?? null;
 }
 
 function readIcon(url: IJxaURL, size: number): string | null {
@@ -1468,6 +1489,7 @@ const METHODS: { readonly [name: string]: Method } = {
   listWindows: () => listWindows(),
   readWindow: fields => readWindow(readTextField(fields, Resources.windowIdField)),
   listApps: fields => listApps(readTextField(fields, Resources.hostPathField)),
+  describeApps: fields => describeApps(readTextListField(fields, Resources.pathsField)),
   describeBundle: fields => describeBundle(fields.get(Resources.bundleIdField), fields.get(Resources.iconSizeField)),
   readPointer: (): IMacPointJson => readPointer(),
   startWatch: () => {
@@ -1632,7 +1654,7 @@ function readMethod(name: string): Method {
   return method;
 }
 
-function answer(line: string): IAnswer {
+function answer(output: IJxaFileHandle, line: string): IAnswer {
   let id: number | null = null;
   try {
     const request: unknown = JSON.parse(line);
@@ -1643,13 +1665,14 @@ function answer(line: string): IAnswer {
       throw new Error(Resources.requestUnnamed);
     const method = readMethod(request.method);
     const fields = readFields("parameters" in request ? request.parameters : undefined, Resources.parametersField);
+    write(output, { begun: id });
     return { id, result: method(fields) };
   } catch (error) {
     return { id, error: String(error) };
   }
 }
 
-function write(output: IJxaFileHandle, value: IAnswer): void {
+function write(output: IJxaFileHandle, value: IAnswer | IProgress): void {
   const line = JSON.stringify(value).replace(Resources.nonAsciiPattern, t => Resources.formatUnicodeEscape(t.charCodeAt(0)));
   output.writeData($(`${line}${Resources.lineBreak}`).dataUsingEncoding($.NSUTF8StringEncoding));
 }
@@ -1662,10 +1685,11 @@ function run(argv: readonly string[]): string {
   const input = $.NSFileHandle.fileHandleWithStandardInput;
   const output = $.NSFileHandle.fileHandleWithStandardOutput;
   let pending = "";
+  write(output, { ready: true });
   for (;;) {
     const end = pending.indexOf(Resources.lineBreak);
     if (end >= 0) {
-      write(output, answer(pending.slice(0, end)));
+      write(output, answer(output, pending.slice(0, end)));
       pending = pending.slice(end + 1);
       continue;
     }

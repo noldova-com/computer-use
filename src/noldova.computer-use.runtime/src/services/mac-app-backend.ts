@@ -9,6 +9,7 @@
 import { ProcessStartException } from "@noldova/desktop.runtime";
 
 import type { IAppBackend } from "../interfaces/backend/i-app-backend.ts";
+import type { IMacAppJson } from "../interfaces/i-mac-app-json.ts";
 import type { IMacSignatureReader } from "../interfaces/i-mac-signature-reader.ts";
 import { AppDescription } from "../models/backend/app-description.ts";
 import { AppIdentity } from "../models/backend/app-identity.ts";
@@ -31,13 +32,15 @@ export class MacAppBackend implements IAppBackend {
   public async listAppsAsync(signal: AbortSignal): Promise<readonly AppInfo[]> {
     signal.throwIfAborted();
     const list = await this.api.listAppsAsync(this.hostPath);
-    const running = new Set(list.running.map(t => AppIdentity.ofMacBundleId(t.bundleId).id));
+    const runningApps = await this.describeAppsAsync([...new Set(list.running)], signal);
+    const installedApps = await this.describeAppsAsync([...new Set(list.installed)].filter(t => !list.running.includes(t)), signal);
+    const running = new Set(runningApps.map(t => AppIdentity.ofMacBundleId(t.bundleId).id));
     const host = list.host === "" ? null : AppIdentity.ofMacBundleId(list.host).id;
     const apps = new Map<string, AppInfo>();
-    for (const app of [...list.running, ...list.installed]) {
+    for (const app of [...runningApps, ...installedApps]) {
       const identity = AppIdentity.ofMacBundleId(app.bundleId);
       if (!apps.has(identity.id))
-        apps.set(identity.id, BackendAnswers.read(Resources.macScriptMethods.listApps, app, () => new AppInfo(identity, app.name, null, running.has(identity.id), identity.id === host)));
+        apps.set(identity.id, BackendAnswers.read(Resources.macScriptMethods.describeApps, app, () => new AppInfo(identity, app.name, null, running.has(identity.id), identity.id === host)));
     }
 
     return [...apps.values()];
@@ -53,6 +56,17 @@ export class MacAppBackend implements IAppBackend {
 
     return BackendAnswers.read(Resources.macScriptMethods.describeBundle, app,
       () => new AppDescription(identity, app.name, publisher, app.icon === null ? null : new Uint8Array(Buffer.from(app.icon, Resources.base64Encoding))));
+  }
+
+  private async describeAppsAsync(paths: readonly string[], signal: AbortSignal): Promise<readonly IMacAppJson[]> {
+    const apps: IMacAppJson[] = [];
+    for (let index = 0; index < paths.length; index += Resources.macDescribedAppCount) {
+      signal.throwIfAborted();
+      apps.push(...await this.api.describeAppsAsync(paths.slice(index, index + Resources.macDescribedAppCount)));
+    }
+    signal.throwIfAborted();
+
+    return apps;
   }
 
   private async readPublisherAsync(bundlePath: string, signal: AbortSignal): Promise<string | null> {

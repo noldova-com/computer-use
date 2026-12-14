@@ -18,6 +18,7 @@ export class MacScriptChannelDouble implements IMacScriptChannel {
     ["listWindows", { isComplete: true, windows: [] }],
     ["readWindow", null],
     ["listApps", { host: "", running: [], installed: [] }],
+    ["describeApps", []],
     ["describeBundle", null],
     ["readPointer", { x: 0, y: 0 }],
     ["startWatch", null],

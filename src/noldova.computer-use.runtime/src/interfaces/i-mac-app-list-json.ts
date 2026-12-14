@@ -6,10 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { IMacAppJson } from "./i-mac-app-json.ts";
-
 export interface IMacAppListJson {
   readonly host: string;
-  readonly running: readonly IMacAppJson[];
-  readonly installed: readonly IMacAppJson[];
+  readonly running: readonly string[];
+  readonly installed: readonly string[];
 }

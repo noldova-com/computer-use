@@ -8,6 +8,7 @@
 
 import { MacAnswerUnreadableException } from "../exceptions/mac-answer-unreadable.exception.ts";
 import type { IMacAppDescriptionJson } from "../interfaces/i-mac-app-description-json.ts";
+import type { IMacAppJson } from "../interfaces/i-mac-app-json.ts";
 import type { IMacAppListJson } from "../interfaces/i-mac-app-list-json.ts";
 import type { IMacBorderFrameJson } from "../interfaces/i-mac-border-frame-json.ts";
 import type { IMacControlSliceJson } from "../interfaces/i-mac-control-slice-json.ts";
@@ -62,6 +63,10 @@ export class MacDesktopApi {
 
   public async listAppsAsync(hostPath: string): Promise<IMacAppListJson> {
     return await this.readAsync(Resources.macScriptMethods.listApps, { hostPath }, MacAnswers.isAppList);
+  }
+
+  public async describeAppsAsync(paths: readonly string[]): Promise<readonly IMacAppJson[]> {
+    return await this.readAsync(Resources.macScriptMethods.describeApps, { paths }, MacAnswers.isApps);
   }
 
   public async describeBundleAsync(bundleId: string, iconSize: number): Promise<IMacAppDescriptionJson | null> {
