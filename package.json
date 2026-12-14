@@ -12,6 +12,7 @@
   "scripts": {
     "build": "node scripts/build.ts",
     "peers:newest": "node scripts/move-peers.ts",
+    "probe193": "node scripts/probe193.mjs",
     "test": "node scripts/test.ts",
     "test:e2e": "node e2e/run-specs.ts e2e/playwright.config.ts",
     "test:e2e:desktop": "node e2e/run-specs.ts e2e/playwright.desktop.config.ts",

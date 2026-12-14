@@ -1,0 +1,74 @@
+import { spawn, execSync } from "node:child_process";
+import { Worker } from "node:worker_threads";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpus, loadavg, release } from "node:os";
+const rounds = Number(process.argv[2] ?? 10);
+const source = "node_modules/@noldova/computer-use.runtime/jxa/mac-desktop.js";
+mkdirSync("_build/probe193", { recursive: true });
+const sh = t => { try { return execSync(t, { encoding: "utf8" }).trim(); } catch (e) { return `failed ${e.status}`; } };
+console.log(`P193 machine ${process.arch} cores ${cpus().length} ${cpus()[0]?.model} os ${sh("sw_vers -productVersion")} uptime ${sh("uptime")} apps ${sh("ls -d /Applications/*.app /System/Applications/*.app /System/Applications/Utilities/*.app 2>/dev/null | wc -l")}`);
+let text = readFileSync(source, "utf8");
+const at = name => `console.log("@" + Date.now() + " ${name}");\n`;
+text = at("scriptTop") + text.replace(/^ObjC\.(import|bindFunction)\("(\w+)".*$/gm, (m, a, b) => `${m}\n${at(`${a}:${b}`).trimEnd()}`);
+text = text.replace(/function listApps\(hostPath\) \{[\s\S]*?\n\}/, `function listApps(hostPath) {
+  ${at("listApps:start")}  deliverNotifications();
+  ${at("notifications")}  const r = runningAppURLs();
+  ${at("runningURLs")}  const running = r.map(describeApp).filter(t => t !== null);
+  ${at("runningDescribed")}  const u = installedAppURLs();
+  ${at("installedURLs")}  const installed = u.map(describeApp).filter(t => t !== null);
+  ${at("installedDescribed")}  return { host: "", running, installed };
+}`);
+text = text.replace(/function run\(argv\) \{/, t => `${t}\n${at("run")}`).replace(/^(\s*)\$\.NSApplication\.sharedApplication\.setActivationPolicy.*$/m, m => `${m}\n${at("application")}`);
+const file = "_build/probe193/instrumented.js";
+writeFileSync(file, text);
+for (const name of ["listApps:start", " run", "application", "import:AppKit"]) if (!text.includes(name)) throw new Error(`no ${name}`);
+const one = (script, label) => new Promise(done => {
+  const start = Date.now();
+  const child = spawn("/usr/bin/osascript", ["-l", "JavaScript", script], { stdio: "pipe" });
+  const spawned = Date.now();
+  let err = "", out = "";
+  child.stderr.on("data", t => { err += t; });
+  let sampled = null;
+  const sampler = setInterval(() => {
+    if (Date.now() - start < 2500 || sampled !== null) return;
+    sampled = "";
+    const tool = spawn("/usr/bin/sample", [String(child.pid), "1", "-mayDie"], { stdio: "pipe" });
+    tool.stdout.on("data", t => { sampled += t; });
+  }, 100);
+  let isDone = false;
+  child.stdout.on("data", t => {
+    out += t;
+    const answer = out.split("\n").slice(0, -1).find(u => u.includes('"id"'));
+    if (answer === undefined || isDone) return;
+    isDone = true;
+    clearInterval(sampler);
+    const total = Date.now() - start;
+    child.stdin.end();
+    setTimeout(() => {
+      let last = start;
+      const parts = err.split("\n").filter(u => u.startsWith("@")).map(u => { const [time, name] = u.slice(1).split(" "); const step = Number(time) - last; last = Number(time); return [name, step]; }).filter(u => u[1] >= 5);
+      const v = JSON.parse(answer);
+      console.log(`P193 ${label} total ${total} spawn ${spawned - start} apps ${v.error ?? `${v.result.running.length}+${v.result.installed.length}`} load ${loadavg()[0].toFixed(1)} | ${parts.map(u => u.join(" ")).join(", ")}`);
+      if (sampled) console.log(`P193 sample of ${label}\n${sampled.split("\n").slice(0, 70).join("\n")}`);
+      done(total);
+    }, sampled === null ? 20 : 4000);
+  });
+  child.stdin.write(`${JSON.stringify({ id: 1, method: "listApps", parameters: { hostPath: "" } })}\n`);
+});
+const empty = () => { const s = Date.now(); execSync("/usr/bin/osascript -l JavaScript -e 1"); return Date.now() - s; };
+await one(file, "first");
+console.log(`P193 empty osascript ${empty()} ${empty()} ${empty()} ms`);
+const totals = [];
+for (let i = 0; i < rounds; i++) totals.push(await one(file, `round${i}`));
+totals.sort((a, b) => a - b);
+console.log(`P193 plain totals min ${totals[0]} median ${totals[totals.length >> 1]} max ${totals.at(-1)}`);
+const many = await Promise.all(Array.from({ length: 6 }, (_, i) => one(file, `together${i}`)));
+console.log(`P193 together max ${Math.max(...many)}`);
+
+const burners = Array.from({ length: cpus().length * 2 }, () => new Worker("for (;;) ;", { eval: true }));
+await new Promise(t => setTimeout(t, 2000));
+const busy = [];
+for (let i = 0; i < rounds; i++) busy.push(await one(file, `busy${i}`));
+busy.sort((a, b) => a - b);
+console.log(`P193 busy totals min ${busy[0]} median ${busy[busy.length >> 1]} max ${busy.at(-1)}`);
+for (const burner of burners) await burner.terminate();
