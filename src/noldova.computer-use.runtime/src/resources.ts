@@ -1001,15 +1001,6 @@ export class Resources {
     return `The macOS input process didn't answer ${method} within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;
   }
 
-  private static formatMacScriptProgress(method: string, progress: MacScriptProgress): string {
-    if (progress.startedMs === null)
-      return "It hadn't started.";
-    if (progress.readyMs === null)
-      return `It had started ${progress.startedMs} ms earlier and wasn't ready.`;
-    return progress.begunMs === null ? `It had started ${progress.startedMs} ms earlier, was ready ${progress.readyMs} ms earlier and hadn't begun ${method}.`
-      : `It had started ${progress.startedMs} ms earlier, was ready ${progress.readyMs} ms earlier and had begun ${method} ${progress.begunMs} ms earlier.`;
-  }
-
   public static formatInvalidMacBundleId(bundleId: string): string {
     return `"${bundleId}" is not a bundle identifier: it is empty or holds a space or a slash.`;
   }
@@ -1224,5 +1215,14 @@ export class Resources {
 
   public static formatUnicodeEscape(unit: number): string {
     return `\\u${unit.toString(Resources.hexRadix).padStart(Resources.unicodeEscapeDigits, "0")}`;
+  }
+
+  private static formatMacScriptProgress(method: string, progress: MacScriptProgress): string {
+    if (progress.startedMs === null)
+      return "It hadn't started.";
+    if (progress.readyMs === null)
+      return `It had started ${progress.startedMs} ms earlier and wasn't ready.`;
+    return progress.begunMs === null ? `It had started ${progress.startedMs} ms earlier, was ready ${progress.readyMs} ms earlier and hadn't begun ${method}.`
+      : `It had started ${progress.startedMs} ms earlier, was ready ${progress.readyMs} ms earlier and had begun ${method} ${progress.begunMs} ms earlier.`;
   }
 }

@@ -81,6 +81,28 @@ describe("the macOS backend's apps", () => {
     assert.equal(channel.named("describeApps").length, 6);
   });
 
+  it("sends the next apps to describe only once the last ones are answered, so another call goes out between them", async () => {
+    const { channel, backend } = MacBackendHarness.start();
+    const started = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<void>();
+    channel.answers.set("listApps", { host: "", running: [], installed: Array.from({ length: 40 }, (_, i) => `/Applications/App ${i}.app`) });
+    channel.answers.setBy("describeApps", async () => {
+      started.resolve();
+      await answer.promise;
+
+      return [];
+    });
+
+    const listed = backend.apps.listAppsAsync(HangGuard.signal());
+    await started.promise;
+    await backend.border.hideAsync(HangGuard.signal());
+    assert.deepEqual(channel.calls.map(t => t.method), ["listApps", "describeApps", "hideBorder"]);
+    answer.resolve();
+    await listed;
+
+    assert.deepEqual(channel.calls.map(t => t.method), ["listApps", "describeApps", "hideBorder", "describeApps", "describeApps"]);
+  });
+
   it("describes no further apps once the call has ended", async () => {
     const { channel, backend } = MacBackendHarness.start();
     const controller = new AbortController();
