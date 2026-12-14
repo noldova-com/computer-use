@@ -4,6 +4,14 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.5
+
+- On macOS, listing the apps no longer takes one long call: the list gives the apps' paths, and each call describes at most 16 of them.
+  On a slow or overloaded Mac, that one call could run past its 10 seconds, so a request to control an app failed (#196).
+- When a macOS call times out, the message says how far it got, such as "It had started 9000 ms earlier and wasn't ready.", and `MacScriptTimedOutException` has the same facts in its new `progress` (#196).
+- The packages take Noldova Desktop's `@noldova/desktop.*` at `>=0.0.55 <0.1.0`, up from `>=0.0.44`, and `module.json` names `>=0.0.55 <0.1.0` as its `noldovaDesktop` range (the desktop pin pull requests from #165 to #188).
+- The packages are built with Noldova Desktop's packages at 0.0.55, up from 0.0.44, and the window package with the UI kit, `@noldova/ui.components.angular`, at 0.0.86, up from 0.0.74 (#166 to #192).
+
 ## 0.0.4
 
 - The packages take Noldova Desktop's `@noldova/desktop.*` at `>=0.0.44 <0.1.0`, up from `>=0.0.17`, and `module.json` names `>=0.0.44 <0.1.0` as its `noldovaDesktop` range (the desktop pin pull requests from #92 to #159).
