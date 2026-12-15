@@ -668,9 +668,9 @@ export declare class MacScriptLineUnreadableException extends MacScriptEndedExce
  */
 export interface IMacScriptChannel {
   /**
-   * Starts the input process without sending a request, for channels that support early startup.
+   * Starts the input process without sending a request.
    */
-  warmUp?(): void;
+  warmUp(): void;
 
   /**
    * Calls one method of the input process.
@@ -965,7 +965,7 @@ export declare class MacBackend implements IOperatingSystemBackend {
   public static scriptFileOf(moduleUrl: string): string;
 
   /**
-   * Asks the channel to start the input process without sending a request. Does nothing if the channel has no warmup method.
+   * Asks the channel to start the input process without sending a request.
    */
   public warmUp(): void;
 
