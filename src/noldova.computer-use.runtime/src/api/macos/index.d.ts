@@ -668,6 +668,11 @@ export declare class MacScriptLineUnreadableException extends MacScriptEndedExce
  */
 export interface IMacScriptChannel {
   /**
+   * Starts the input process without sending a request, for channels that support early startup.
+   */
+  warmUp?(): void;
+
+  /**
    * Calls one method of the input process.
    *
    * @param method The method's name, such as `"listDisplays"` or `"click"`.
@@ -922,7 +927,7 @@ export declare class MacBackend implements IOperatingSystemBackend {
    * `/usr/bin/codesign`, each started through the starter.
    *
    * @param starter Starts the programs, as the runtime part's context does.
-   * @returns A backend whose first call starts the input process.
+   * @returns A backend that starts the input process on warmup or the first call, whichever comes first.
    */
   public static load(starter: IProgramStarter): MacBackend;
 
@@ -960,7 +965,7 @@ export declare class MacBackend implements IOperatingSystemBackend {
   public static scriptFileOf(moduleUrl: string): string;
 
   /**
-   * Starts the backend's MacScriptProcess without sending a request. Other channels are left alone.
+   * Asks the channel to start the input process without sending a request. Does nothing if the channel has no warmup method.
    */
   public warmUp(): void;
 

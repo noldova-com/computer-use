@@ -15,6 +15,7 @@ import { pathToFileURL } from "node:url";
 import { MacBackend } from "@noldova/computer-use.runtime/macos";
 
 import { ProgramStarterDouble } from "../doubles/program-starter-double.fixture.ts";
+import { RecordingModuleLog } from "../doubles/recording-module-log.fixture.ts";
 import { MacBackendHarness } from "./mac-backend-harness.fixture.ts";
 
 after(() => {
@@ -58,10 +59,31 @@ describe("the macOS backend", () => {
     assert.equal(path.join(folder, "jxa", "mac-desktop.js"), MacBackend.scriptFile);
   });
 
-  it("closes its input process", async () => {
+  it("asks the channel to warm up once without sending an input request", () => {
     const { channel, backend } = MacBackendHarness.start();
 
     backend.warmUp();
+
+    assert.equal(channel.warmUpCount, 1);
+    assert.deepEqual(channel.calls, []);
+  });
+
+  it("leaves a channel without warmup idle", () => {
+    const { channel, capturer, signatures } = MacBackendHarness.start();
+    const backend = new MacBackend({
+      callAsync: channel.callAsync.bind(channel),
+      closeAsync: channel.closeAsync.bind(channel)
+    }, capturer, signatures, "", MacBackendHarness.stopFolder, new RecordingModuleLog());
+
+    backend.warmUp();
+
+    assert.deepEqual(channel.calls, []);
+    assert.equal(channel.closeCount, 0);
+  });
+
+  it("closes its input process", async () => {
+    const { channel, backend } = MacBackendHarness.start();
+
     await backend.closeAsync();
 
     assert.equal(channel.closeCount, 1);

@@ -29,100 +29,11 @@ jobs:
       contents: read
       packages: read
     with:
-      targets: ${{ github.event_name != 'pull_request' && 'linux-x64 linux-arm64 windows-x64 windows-arm64 macos-x64 macos-arm64' || 'linux-x64 windows-x64 macos-arm64 macos-x64' }}
+      targets: ${{ github.event_name != 'pull_request' && 'linux-x64 linux-arm64 windows-x64 windows-arm64 macos-x64 macos-arm64' || 'linux-x64 windows-x64 macos-arm64' }}
       publishes: true
       end-to-end: e2e
-      end-to-end-prepare: |
-        if [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_REPOSITORY" == noldova-com/computer-use && "$GITHUB_HEAD_REF" == dev9/201-mac-input-start && "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 ]]; then
-          node --input-type=module <<'NODE'
-        import { spawn } from "node:child_process";
-        import { readFileSync, writeFileSync } from "node:fs";
-        import { createInterface } from "node:readline";
-
-        const original = "_build/node/noldova.computer-use.runtime/jxa/mac-desktop.js";
-        const direct = "_build/timed.js";
-        const split = "_build/split.js";
-        const source = readFileSync(original, "utf8")
-          .replace(/ObjC\.import\("([^"]+)"\);/g, '$& mark201("$1");')
-          .replace(/function run\(argv\)\s*\{/, '$& mark201("run");')
-          .replace(/\.setActivationPolicy\([^;]+;/, '$& mark201("application");')
-          .replace(/write\(output,\s*\{\s*ready:\s*true, entry, frameworks, appKit\s*\}\);/, 'mark201("handles"); write(output, { ready: true, times: times201 });');
-        const prefix = 'var times201 = { entry: Date.now() }; function mark201(key) { times201[key] = Date.now(); }\n';
-        writeFileSync(direct, prefix + source);
-        writeFileSync(split, prefix + 'function run(argv) { mark201("compileStart"); const body = new Function("argv201", "mark201", "times201", ' +
-          JSON.stringify(source + "\nreturn run(argv201);") + '); mark201("compiled"); return body(argv, mark201, times201); }');
-
-        async function sample(path, index) {
-          const start = Date.now();
-          const times = {};
-          const child = spawn("/usr/bin/osascript", ["-l", "JavaScript", path], { timeout: 45000, killSignal: "SIGKILL" });
-          const ended = new Promise((resolve, reject) => {
-            child.once("error", reject);
-            child.once("close", resolve);
-          });
-          child.on("spawn", () => { times.spawn = Date.now(); });
-          child.stdin.on("error", () => child.kill());
-          const lines = createInterface({ input: child.stdout });
-          child.stdin.write(JSON.stringify({ id: 1, method: "listDisplays", parameters: {} }) + "\n");
-          let ok = false;
-          for await (const line of lines) {
-            if (!line.trim()) continue;
-            const message = JSON.parse(line);
-            if (message.ready) Object.assign(times, message.times, { ready: Date.now() });
-            if (message.begun) times.begun = Date.now();
-            if (message.id) {
-              times.answer = Date.now();
-              ok = Array.isArray(message.result);
-              child.stdin.end();
-            }
-          }
-          const code = await ended;
-          const ms = Object.fromEntries(Object.entries(times).map(([key, value]) => [key, value - start]));
-          console.log("Startup ms", index, path, JSON.stringify(ms));
-          if (code !== 0 || !ok || !times.ready || !times.begun) process.exitCode = 1;
-        }
-
-        const samples = [direct, original, split, direct, split, direct, split, original];
-        import { availableParallelism } from "node:os";
-        import { Worker } from "node:worker_threads";
-        import { once } from "node:events";
-
-        const cores = availableParallelism();
-        const count = Math.min(8, 2 * cores);
-        const counters = new Int32Array(new SharedArrayBuffer(count * 4));
-        writeFileSync("_build/load201.cjs", `
-          const { workerData: { counters, i }, parentPort } = require("node:worker_threads");
-          const { writeFileSync, readFileSync } = require("node:fs");
-          const { deflateSync } = require("node:zlib");
-          const data = require("node:crypto").randomBytes(512 * 1024);
-          const path = "_build/load201-" + i + ".bin";
-          const deadline = Date.now() + 90000;
-          do {
-            writeFileSync(path, deflateSync(data), { flush: true });
-            readFileSync(path);
-            if (Atomics.add(counters, i, 1) === 0) parentPort.postMessage("ready");
-          } while (Date.now() < deadline);
-        `);
-        const workers = Array.from({ length: count }, (_, i) =>
-          new Worker("./_build/load201.cjs", { execArgv: [], workerData: { counters, i } }));
-        const cycles = () => counters.reduce((sum, _, i) => sum + Atomics.load(counters, i), 0);
-        try {
-          await Promise.all(workers.map(worker => once(worker, "message")));
-          console.log("Load cores and workers", cores, count);
-          for (const [index, path] of samples.entries()) {
-            const before = cycles();
-            await sample(path, index);
-            const completed = cycles() - before;
-            console.log("Load cycles", index, completed);
-            if (completed === 0) throw Error("No load during sample");
-          }
-        } finally {
-          await Promise.all(workers.map(worker => worker.terminate()));
-        }
-        NODE
-        fi
-        npm run test:e2e:prepare
-      end-to-end-targets: ${{ github.event_name != 'pull_request' && 'linux-x64 linux-arm64 windows-x64 windows-arm64 macos-x64 macos-arm64' || 'linux-x64 windows-x64 macos-arm64 macos-x64' }}
+      end-to-end-prepare: npm run test:e2e:prepare
+      end-to-end-targets: ${{ github.event_name != 'pull_request' && 'linux-x64 linux-arm64 windows-x64 windows-arm64 macos-x64 macos-arm64' || 'linux-x64 windows-x64 macos-arm64' }}
       end-to-end-report: _build/e2e
       unprivileged-user-namespaces: true
       timeout-minutes: 30

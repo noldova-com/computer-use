@@ -85,8 +85,7 @@ export class MacBackend implements IOperatingSystemBackend {
   }
 
   public warmUp(): void {
-    if (this.channel instanceof MacScriptProcess)
-      this.channel.warmUp();
+    this.channel.warmUp?.();
   }
 
   public async closeAsync(): Promise<void> {

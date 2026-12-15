@@ -7,6 +7,7 @@
  */
 
 export interface IMacScriptChannel {
+  warmUp?(): void;
   callAsync(method: string, parameters: object): Promise<unknown>;
   closeAsync(): Promise<void>;
 }

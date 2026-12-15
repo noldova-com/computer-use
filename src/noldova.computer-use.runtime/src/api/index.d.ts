@@ -2949,8 +2949,8 @@ export declare class RuntimePart implements IRuntimePart {
   public constructor(loadBackend?: (starter: IProgramStarter) => IOperatingSystemBackend, kitAccentFile?: string);
 
   /**
-   * Builds the backend for a platform, which reaches the operating system only on its first call. The module declares Windows and
-   * macOS as its platforms, so Noldova Desktop activates it on no other.
+   * Builds the backend without starting it. During activation the runtime warms up the macOS input process.
+   * The Windows backend waits for its first call. Noldova Desktop activates this module only on those two platforms.
    *
    * @param starter Starts the macOS backend's programs.
    * @param platform The platform, as `process.platform` names it. The part passes `process.platform`; the parameter is a test seam,
