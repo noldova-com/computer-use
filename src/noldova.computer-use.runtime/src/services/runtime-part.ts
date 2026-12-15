@@ -57,6 +57,7 @@ export class RuntimePart implements IRuntimePart {
   private control: ControlSwitch | null = null;
   private readonly kitAccentFile: string;
   private lifetime: AbortController = new AbortController();
+  private macBackend: MacBackend | null = null;
   private readonly registrations: Registration[] = [];
 
   public constructor(
@@ -111,6 +112,10 @@ export class RuntimePart implements IRuntimePart {
 
   private async startAsync(context: IRuntimePartContext): Promise<void> {
     const backend = this.loadBackend(context);
+    if (backend instanceof MacBackend) {
+      this.macBackend = backend;
+      backend.warmUp();
+    }
     this.lifetime = new AbortController();
     const gate = new ScreenSessionGate();
     const color = this.borderColor ?? await KitAccent.readAsync(this.kitAccentFile, t => context.log.write(t));
@@ -187,5 +192,8 @@ export class RuntimePart implements IRuntimePart {
     this.border = null;
     await border?.disposeAsync();
     border?.cancel();
+    const backend = this.macBackend;
+    this.macBackend = null;
+    await backend?.closeAsync();
   }
 }

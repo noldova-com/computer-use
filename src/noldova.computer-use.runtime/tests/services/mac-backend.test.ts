@@ -58,6 +58,15 @@ describe("the macOS backend", () => {
     assert.equal(path.join(folder, "jxa", "mac-desktop.js"), MacBackend.scriptFile);
   });
 
+  it("asks the channel to warm up once without sending an input request", () => {
+    const { channel, backend } = MacBackendHarness.start();
+
+    backend.warmUp();
+
+    assert.equal(channel.warmUpCount, 1);
+    assert.deepEqual(channel.calls, []);
+  });
+
   it("closes its input process", async () => {
     const { channel, backend } = MacBackendHarness.start();
 

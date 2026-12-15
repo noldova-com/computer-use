@@ -29,6 +29,11 @@ export class MacScriptChannelDouble implements IMacScriptChannel {
   public readonly failures: Set<string> = new Set();
   public closeCount: number = 0;
   public outcome: unknown = { status: "done" };
+  public warmUpCount: number = 0;
+
+  public warmUp(): void {
+    this.warmUpCount += 1;
+  }
 
   public async callAsync(method: string, parameters: object): Promise<unknown> {
     this.calls.push({ method, parameters });

@@ -23,7 +23,7 @@ An app lists the module's own package, `@noldova/computer-use`, which holds `mod
 | `window` | The status bar item that shows while a session controls the screen, and its stop command, `computer-use.stopControl`. |
 
 The base constructs the runtime part with no arguments and activates it only while the switch setting is on, building a new part each time it is turned on again.
-The backend reaches the operating system only on a tool's call: Windows through its addon, and macOS through programs that start on the first call that needs them.
+Activation starts the macOS input helper in parallel with registration. It sends no request, reads no screen data and asks for no grant. Deactivation closes the helper. Other macOS programs and the Windows addon wait for a tool call.
 A backend that fails to load fails the activation, which withdraws what the part registered, so the next activation starts afresh.
 The window's stop and status read are registered on each activation; a call that reaches them while the base switches the module off answers as idle.
 
@@ -238,6 +238,7 @@ The macOS input process is a classic `osascript` script, outside Node, so it can
 None reaches a caller as it is: only its text crosses the process boundary, on the process's answer line, and `MacScriptProcess` wraps each in `MacScriptFailedException`, which keeps the method and the script's text as its facts, `method` and `scriptMessage`, and formats its message from the runtime's resources.
 The script refuses a request's malformed fields, by type and range, before it acts.
 The process also writes a line once its script is loaded and one as it begins each request, so `MacScriptTimedOutException` says how long before the end the process started, was ready and began the call, or that it hadn't.
+When startup takes over a second, the module logs elapsed milliseconds for spawning the process, entering JXA, loading frameworks, initializing AppKit and delivering the ready signal. The log contains no request data.
 
 The protocol's exceptions write out their `name`, since the window part ships minified.
 
@@ -623,7 +624,8 @@ The published registry differs from what section 4 asked for in ways the module 
      macOS runs it as a classic script with no imports, so it can't read the runtime's `Resources`, and keeps its own texts and numbers in a `Resources` class at its top; its errors reach the runtime as text only ([Failures](#failures)).
      `osascript` runs it as a child of the runtime, so macOS checks the runtime's responsible process for its grants; it reads one JSON request a line, answers each with one line, and checks the target and sends the input in one step.
      The runtime ends a process that doesn't answer a call within 10 seconds, so no call's work grows with the Mac: the app list reads the apps' paths in one call, then describes the apps 16 at a time, each once, and another call, such as the border's, runs between them.
-     The runtime starts it on the first call that needs it; the module needs no entitlement and no Info.plist key, since neither it nor `screencapture` is native code of the module's.
+     The helper has 15 seconds from launch request to readiness. Waiting calls get their full 10 seconds from readiness. Later calls get 10 seconds from submission. A timeout ends the process and fails all pending calls without replaying any of them. A later call starts a new process.
+     The module needs no entitlement and no Info.plist key, since neither it nor `screencapture` is native code of the module's.
      The runtime package lists the script under `noldovaDesktop.unpacked`, so a packaged app keeps a copy of it outside its `app.asar` archive, which `osascript` can't read, and the module runs that copy through `PackagedPath.unpacked`.
      Before each capture and each input, the module checks the Screen Recording grant through Core Graphics and the Accessibility grant through the Accessibility API.
      It refuses a capture that would show only the desktop picture, and input that macOS would drop.

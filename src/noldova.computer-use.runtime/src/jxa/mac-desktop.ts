@@ -427,14 +427,19 @@ interface IAnswer {
 
 interface IProgress {
   readonly ready?: true;
+  readonly entry?: number;
+  readonly frameworks?: number;
+  readonly appKit?: number;
   readonly begun?: number;
 }
 
+const entry = Date.now();
 ObjC.import("Foundation");
 ObjC.import("AppKit");
 ObjC.import("CoreGraphics");
 ObjC.import("ApplicationServices");
 ObjC.import("QuartzCore");
+const frameworks = Date.now();
 ObjC.bindFunction("CGPreflightScreenCaptureAccess", ["bool", []]);
 ObjC.bindFunction("IsSecureEventInputEnabled", ["bool", []]);
 ObjC.bindFunction("CGEventKeyboardSetUnicodeString", ["void", ["void *", "unsigned long", "void *"]]);
@@ -1682,10 +1687,11 @@ function run(argv: readonly string[]): string {
   isDragStepFailing = argv.includes(Resources.failDragStepArgument);
   isDragStepHeld = argv.includes(Resources.holdDragStepArgument);
   $.NSApplication.sharedApplication.setActivationPolicy(Resources.prohibitedPolicy);
+  const appKit = Date.now();
   const input = $.NSFileHandle.fileHandleWithStandardInput;
   const output = $.NSFileHandle.fileHandleWithStandardOutput;
   let pending = "";
-  write(output, { ready: true });
+  write(output, { ready: true, entry, frameworks, appKit });
   for (;;) {
     const end = pending.indexOf(Resources.lineBreak);
     if (end >= 0) {

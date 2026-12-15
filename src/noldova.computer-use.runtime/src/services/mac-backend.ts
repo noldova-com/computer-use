@@ -84,6 +84,10 @@ export class MacBackend implements IOperatingSystemBackend {
     return Resources.macAppBundlePattern.exec(executable)?.[1] ?? "";
   }
 
+  public warmUp(): void {
+    this.channel.warmUp();
+  }
+
   public async closeAsync(): Promise<void> {
     await this.macInput.endDragsAsync();
     await this.channel.closeAsync();
