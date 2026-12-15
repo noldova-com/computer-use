@@ -4,6 +4,12 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.6
+
+- On macOS, the module starts the input process during activation. Startup has its own 15-second limit, so a slow start no longer uses up the first request's 10 seconds (#202).
+- When startup takes more than a second, the log shows how long each phase took. Custom implementations of `IMacScriptChannel` must now provide `warmUp()` (#202).
+- The window package is built with `@noldova/ui.components.angular` 0.0.88, up from 0.0.86 (#200).
+
 ## 0.0.5
 
 - On macOS, listing the apps no longer takes one long call: the list gives the apps' paths, and each call describes at most 16 of them.
