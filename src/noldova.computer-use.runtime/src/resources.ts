@@ -572,6 +572,8 @@ export class Resources {
   public static readonly macAppleAuthority: string = "Software Signing";
   public static readonly macApplePublisher: string = "Apple";
   public static readonly macCallTimeoutMs: number = 10_000;
+  public static readonly macStartupTimeoutMs: number = 15_000;
+  public static readonly macSlowStartMs: number = 1000;
   public static readonly macCaptureFailed: string = "macOS's screencapture couldn't capture the window.";
   public static readonly macCaptureFolderName: string = "noldova-computer-use-captures";
   public static readonly macCaptureProgram: string = "/usr/sbin/screencapture";
@@ -997,7 +999,14 @@ export class Resources {
     return `A drag whose input process ended couldn't release its button and modifiers: ${message}`;
   }
 
+  public static formatMacSlowStart(start: number, spawn: number, entry: number, frameworks: number, appKit: number, ready: number): string {
+    return `The macOS input process took ${ready - start} ms to get ready. Spawn ${spawn - start} ms, JXA ${entry - spawn} ms, `
+      + `frameworks ${frameworks - entry} ms, AppKit ${appKit - frameworks} ms, ready ${ready - appKit} ms.`;
+  }
+
   public static formatMacScriptTimedOut(method: string, timeoutMs: number, progress: MacScriptProgress): string {
+    if (progress.readyMs === null)
+      return `The macOS input process wasn't ready within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;
     return `The macOS input process didn't answer ${method} within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;
   }
 

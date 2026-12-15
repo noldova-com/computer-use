@@ -2914,7 +2914,7 @@ export declare class PermissionDetail implements IPermissionDetail {
  * computer_scroll, computer_move, computer_drag, computer_type, computer_key and computer_batch, which runs a short list of the
  * input tools' actions in one call. The base activates it only while the module's preview setting, `computer-use.enabled`, its
  * switch setting, is on, and deactivates it when the person turns the setting off, building a new part when it's turned on again;
- * the part offers the tools for as long as it's active, and reaches the operating system only on a tool's call.
+ * the part offers the tools while active. On macOS it starts the input helper without requesting any input or screen data.
  *
  * Each call runs one at a time across conversations, inside the session grant: the first call of each session asks the person
  * to let its conversation see and control the screen, once or for the conversation, whose other sessions the base then answers

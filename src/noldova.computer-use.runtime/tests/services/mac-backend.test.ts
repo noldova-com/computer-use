@@ -61,6 +61,7 @@ describe("the macOS backend", () => {
   it("closes its input process", async () => {
     const { channel, backend } = MacBackendHarness.start();
 
+    backend.warmUp();
     await backend.closeAsync();
 
     assert.equal(channel.closeCount, 1);

@@ -294,7 +294,25 @@ describe("RuntimePart", () => {
     assert.deepEqual(starter.requests, []);
   });
 
-  it("loads the backend of the platform it runs on by default, reaching nothing until a tool's call", async () => {
+  it("warms the macOS helper without blocking activation and aborts an unfinished start on deactivation", async () => {
+    const context = new RuntimePartContextDouble(new RecordingPermissionCenter());
+    const signals: (AbortSignal | undefined)[] = [];
+    const part = new RuntimePart(starter => MacBackend.load({
+      log: starter.log,
+      startProcessAsync: request => {
+        signals.push(request.signal);
+        return new Promise<never>(() => undefined);
+      }
+    }));
+
+    await part.activateAsync(context);
+    assert.equal(signals.length, 1);
+    assert.equal(signals[0]?.aborted, false);
+    await part.deactivateAsync();
+    assert.equal(signals[0]?.aborted, true);
+  });
+
+  it("uses the platform backend and starts only the macOS helper during activation", async () => {
     const context = new RuntimePartContextDouble(new RecordingPermissionCenter());
     const part = new RuntimePart();
 
@@ -302,7 +320,7 @@ describe("RuntimePart", () => {
     assert.equal(context.tools.registry.listTools().length, 13);
     await part.deactivateAsync();
 
-    assert.deepEqual(context.starter.requests, []);
+    assert.deepEqual(context.starter.requests.map(t => t.program), process.platform === "win32" ? [] : ["/usr/bin/osascript"]);
   });
 
   it("keeps the screen when another session ends", async () => {

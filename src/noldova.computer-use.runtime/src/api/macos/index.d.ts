@@ -714,7 +714,7 @@ export interface IMacSignatureReader {
 }
 
 /**
- * One long-lived script process, started through the runtime part's context on the first call and again on the next call after
+ * One long-lived script process, started through the runtime part's context on warmup or the first call and again on the next call after
  * it ends.
  *
  * @remarks
@@ -734,14 +734,19 @@ export interface IMacSignatureReader {
  */
 export declare class MacScriptProcess implements IMacScriptChannel {
   /**
-   * Builds the channel; the process starts on the first call.
+   * Builds the channel. The process starts on warmup or the first call. Startup has a separate 15-second deadline.
    *
    * @param starter Starts the process, as the runtime part's context does.
    * @param program The program to start, such as `/usr/bin/osascript`.
    * @param parameters The program's parameters, the script's path among them.
-   * @param timeoutMs How long a call may wait for its answer before the process is ended.
+   * @param timeoutMs How long a call may wait for its answer once the process is ready.
    */
   public constructor(starter: IProgramStarter, program: string, parameters: readonly string[], timeoutMs: number);
+
+  /**
+   * Starts the process if needed without sending a request or waiting for readiness.
+   */
+  public warmUp(): void;
 
   /**
    * {@inheritDoc IMacScriptChannel.callAsync}
@@ -953,6 +958,11 @@ export declare class MacBackend implements IOperatingSystemBackend {
    * ```
    */
   public static scriptFileOf(moduleUrl: string): string;
+
+  /**
+   * Starts the backend's MacScriptProcess without sending a request. Other channels are left alone.
+   */
+  public warmUp(): void;
 
   /**
    * Ends a drag in progress through its stop file and waits for it to release its button and modifiers, then ends the input process, failing every call still waiting.
