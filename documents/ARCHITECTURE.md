@@ -145,7 +145,7 @@ Each backend names its system's combinations: on Windows, any with the Windows k
 On macOS, where Meta is Command and Alt is Option, they are Command+Tab, Command+Shift+Tab, Command+Space, Control+Space, Command+Q, Command+H, Command+Option+Escape, Control+Command+Q, Command+Shift+Q, Command+Option+Shift+Q, Command+Shift+3, 4 and 5, Control+Command+Shift+3 and 4, which copy the screen to the clipboard, Command+Option+D, F11, and Control with an arrow key; any other combination with Command is an app's own.
 `keys` names the modifiers, each once, then one key, such as `Control+Shift+S`.
 `computer_key` refuses, with nothing sent, every chord that Noldova Desktop lists as one of the app's shortcuts, the stop key among them, in both readings of the base's `Mod`, as Control and as Meta; it reads `context.shortcuts.list()` at each call, so a shortcut the person rebinds or the app adds is refused from the next call.
-A listed shortcut whose key the module can't name, such as the stop key's `Mod+Shift+Period`, is one `keys` can't name either, so `computer_key` refuses it at its keys.
+A listed shortcut whose key the module can't name, such as the stop key's `Ctrl+Shift+Period`, is one `keys` can't name either, so `computer_key` refuses it at its keys.
 The arrow keys are `Up`, `Down`, `Left` and `Right`, and the module also reads the base's `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight`, in `keys` and in the app's shortcuts.
 
 Every tool fails when the session grant is denied or has expired, and when another conversation holds the screen.
