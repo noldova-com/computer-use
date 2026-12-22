@@ -624,7 +624,10 @@ The published registry differs from what section 4 asked for in ways the module 
      macOS runs it as a classic script with no imports, so it can't read the runtime's `Resources`, and keeps its own texts and numbers in a `Resources` class at its top; its errors reach the runtime as text only ([Failures](#failures)).
      `osascript` runs it as a child of the runtime, so macOS checks the runtime's responsible process for its grants; it reads one JSON request a line, answers each with one line, and checks the target and sends the input in one step.
      The runtime ends a process that doesn't answer a call within 10 seconds, so no call's work grows with the Mac: the app list reads the apps' paths in one call, then describes the apps 16 at a time, each once, and another call, such as the border's, runs between them.
-     The helper has 15 seconds from launch request to readiness. Waiting calls get their full 10 seconds from readiness. Later calls get 10 seconds from submission. A timeout ends the process and fails all pending calls without replaying any of them. A later call starts a new process.
+     The helper has 15 seconds each to spawn, enter the script, import the frameworks, initialize AppKit and report readiness.
+     The script reports entry, imports and AppKit on standard error so it can signal entry before importing Foundation.
+     Only the next expected marker advances the startup timer. On timeout the log and the waiting calls report the stalled phase, elapsed times at the parent and whether the process was still running.
+     The parent holds calls until readiness. Waiting calls get their full 10 seconds from readiness. Later calls get 10 seconds from submission. A timeout ends the process and fails all pending calls without replaying any of them. A later call starts a new process.
      The module needs no entitlement and no Info.plist key, since neither it nor `screencapture` is native code of the module's.
      The runtime package lists the script under `noldovaDesktop.unpacked`, so a packaged app keeps a copy of it outside its `app.asar` archive, which `osascript` can't read, and the module runs that copy through `PackagedPath.unpacked`.
      Before each capture and each input, the module checks the Screen Recording grant through Core Graphics and the Accessibility grant through the Accessibility API.

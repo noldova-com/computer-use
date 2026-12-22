@@ -263,15 +263,28 @@ describe("MacScriptProcess, on the test's clock", () => {
     channel.warmUp();
     channel.warmUp();
     const first = channel.callAsync("echo", {});
-    const second = channel.callAsync("hang", {});
     mock.timers.tick(100);
     await Promise.all(starts);
     const program = starter.programs[0];
     assert.ok(program !== undefined);
-    mock.timers.tick(11_900);
-    const ready = { ready: true, entry: start + 200, frameworks: start + 8000, appKit: start + 11_000 };
+    const sent = mock.method(program.input, "write");
+    const second = channel.callAsync("hang", {});
+    await Promise.resolve();
+    mock.timers.tick(10_000);
+    program.errors.emit("data", "mac-start:en");
+    program.errors.emit("data", "try\n");
+    mock.timers.tick(10_000);
+    program.errors.emit("data", "mac-start:frameworks\n");
+    mock.timers.tick(10_000);
+    program.errors.emit("data", "mac-start:appKit\n");
+    mock.timers.tick(10_000);
+    assert.equal(sent.mock.callCount(), 0);
+    const ready = { ready: true, entry: start + 10_100, frameworks: start + 20_100, appKit: start + 30_100 };
     program.output.emit("data", JSON.stringify(ready) + "\n");
-    assert.deepEqual(starter.written, ["The macOS input process took 12000 ms to get ready. Spawn 100 ms, JXA 100 ms, frameworks 7800 ms, AppKit 3000 ms, ready 1000 ms."]);
+    assert.deepEqual(starter.written, ["The macOS input process took 40100 ms to get ready. Spawn 100 ms, JXA 10000 ms, frameworks 10000 ms, AppKit 10000 ms, ready 10000 ms."]);
+    await Promise.resolve();
+    assert.equal(sent.mock.callCount(), 2);
+    sent.mock.restore();
     assert.equal(starter.requests.length, 1);
     mock.timers.tick(TIMEOUT_MS - 1);
     program.output.emit("data", '{"id":1,"result":true}\n');
@@ -324,32 +337,54 @@ describe("MacScriptProcess, on the test's clock", () => {
   it("ends a hung spawn at the startup deadline", async () => {
     const channel = new MacScriptProcess({ log: { write: () => undefined }, startProcessAsync: () => new Promise<never>(() => undefined) }, process.execPath, [script], TIMEOUT_MS);
     const echo = channel.callAsync("echo", {});
-    const call = assertEndedAsync(echo, MacScriptTimedOutException, "The macOS input process wasn't ready within 15000 ms, so it was ended. It hadn't started.");
+    const call = assertEndedAsync(echo, MacScriptTimedOutException, "The macOS input process stalled during process launch (limit 15000 ms). No process was reported. Timings: process launch 15000 ms.");
 
     mock.timers.tick(STARTUP_MS);
     await call;
     await assert.rejects(echo, { method: "echo", timeoutMs: STARTUP_MS });
   });
 
-  it("says since when a process that never got ready had been starting", async () => {
-    const starter = new ProgramStarterDouble();
-    const starts: Promise<OwnedProcess>[] = [];
-    const channel = new MacScriptProcess({
-      log: starter.log,
-      startProcessAsync: request => {
-        const start = starter.startProcessAsync(request);
-        starts.push(start);
-
-        return start;
-      }
-    }, process.execPath, ["-e", "process.stdin.resume()"], TIMEOUT_MS);
-    const call = assertEndedAsync(channel.callAsync("listApps", {}), MacScriptTimedOutException,
-      "The macOS input process wasn't ready within 15000 ms, so it was ended. It had started 14000 ms earlier and wasn't ready.");
-
-    mock.timers.tick(1000);
-    await Promise.all(starts);
-    mock.timers.tick(STARTUP_MS - 1000);
-    await call;
-    await channel.closeAsync();
-  });
+  const markers = ["entry", "frameworks", "appKit"];
+  const phases = ["macOS startup before script entry", "framework imports", "AppKit initialization", "ready signal"];
+  for (const [index, phase] of phases.entries()) {
+    for (const closing of [false, true]) {
+      it(`${closing ? "closes" : "times out"} during ${phase} and leaves no child`, async () => {
+        const starter = new ProgramStarterDouble();
+        const starts: Promise<OwnedProcess>[] = [];
+        const channel = new MacScriptProcess({
+          log: starter.log,
+          startProcessAsync: request => {
+            const start = starter.startProcessAsync(request);
+            starts.push(start);
+            return start;
+          }
+        }, process.execPath, ["-e", "process.stdin.resume()"], TIMEOUT_MS);
+        const times = ["process launch 1000 ms", ...phases.slice(0, index).map(t => `${t} 2000 ms`), `${phase} 15000 ms`];
+        const message = `The macOS input process stalled during ${phase} (limit 15000 ms). The process was still running. Timings: ${times.join(", ")}.`;
+        const call = channel.callAsync("listApps", {});
+        const rejected = closing ? assert.rejects(call, MacScriptClosedException) : assertEndedAsync(call, MacScriptTimedOutException, message);
+        mock.timers.tick(1000);
+        await Promise.all(starts);
+        const program = starter.programs[0];
+        assert.ok(program !== undefined);
+        for (const marker of markers.slice(0, index)) {
+          mock.timers.tick(2000);
+          program.errors.emit("data", `mac-start:${marker}\n`);
+        }
+        mock.timers.tick(STARTUP_MS - 1);
+        program.errors.emit("data", "other output\nmac-start:unknown\n");
+        for (const marker of markers.filter((_, i) => i !== index))
+          program.errors.emit("data", `mac-start:${marker}\n`);
+        assert.equal(program.hasExited, false);
+        assert.deepEqual(starter.written, []);
+        if (!closing)
+          mock.timers.tick(1);
+        await channel.closeAsync();
+        await rejected;
+        assert.equal(program.hasExited, true);
+        mock.timers.tick(STARTUP_MS);
+        assert.deepEqual(starter.written, closing ? [] : [message]);
+      });
+    }
+  }
 });

@@ -434,12 +434,14 @@ interface IProgress {
 }
 
 const entry = Date.now();
+console.log("mac-start:entry");
 ObjC.import("Foundation");
 ObjC.import("AppKit");
 ObjC.import("CoreGraphics");
 ObjC.import("ApplicationServices");
 ObjC.import("QuartzCore");
 const frameworks = Date.now();
+console.log("mac-start:frameworks");
 ObjC.bindFunction("CGPreflightScreenCaptureAccess", ["bool", []]);
 ObjC.bindFunction("IsSecureEventInputEnabled", ["bool", []]);
 ObjC.bindFunction("CGEventKeyboardSetUnicodeString", ["void", ["void *", "unsigned long", "void *"]]);
@@ -1688,6 +1690,7 @@ function run(argv: readonly string[]): string {
   isDragStepHeld = argv.includes(Resources.holdDragStepArgument);
   $.NSApplication.sharedApplication.setActivationPolicy(Resources.prohibitedPolicy);
   const appKit = Date.now();
+  console.log("mac-start:appKit");
   const input = $.NSFileHandle.fileHandleWithStandardInput;
   const output = $.NSFileHandle.fileHandleWithStandardOutput;
   let pending = "";
