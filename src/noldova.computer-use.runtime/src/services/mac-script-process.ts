@@ -22,23 +22,15 @@ import { MacScriptStartFailedException } from "../exceptions/mac-script-start-fa
 import { MacScriptTimedOutException } from "../exceptions/mac-script-timed-out.exception.ts";
 import type { IMacScriptChannel } from "../interfaces/i-mac-script-channel.ts";
 import type { IProgramStarter } from "../interfaces/i-program-starter.ts";
+import { MacPendingCall } from "../models/mac-pending-call.ts";
 import { MacScriptProgress } from "../models/mac-script-progress.ts";
 import { MacStartupProgress } from "../models/mac-startup-progress.ts";
 import { Resources } from "../resources.ts";
 
-interface IPendingCall {
-  readonly id: number;
-  readonly line: string;
-  readonly method: string;
-  readonly reject: (error: Error) => void;
-  readonly resolve: (value: unknown) => void;
-  timer: NodeJS.Timeout | undefined;
-}
-
 export class MacScriptProcess implements IMacScriptChannel {
   private readonly begun: Map<number, number> = new Map();
   private readonly parameters: readonly string[];
-  private readonly pending: Map<number, IPendingCall> = new Map();
+  private readonly pending: Map<number, MacPendingCall> = new Map();
   private readonly program: string;
   private readonly starter: IProgramStarter;
   private readonly phases: number[] = [];
@@ -70,7 +62,7 @@ export class MacScriptProcess implements IMacScriptChannel {
     const line = JSON.stringify({ id, method, parameters }).replace(Resources.nonAsciiPattern, MacScriptProcess.escape) + Resources.lineBreak;
 
     return await new Promise((resolve, reject) => {
-      const call: IPendingCall = { id, line, method, reject, resolve, timer: undefined };
+      const call = new MacPendingCall(id, line, method, resolve, reject);
       this.pending.set(id, call);
       if (this.readyAt !== null)
         this.send(starting, call);
@@ -84,7 +76,7 @@ export class MacScriptProcess implements IMacScriptChannel {
     await Promise.all(this.stops);
   }
 
-  private send(child: Promise<OwnedProcess>, call: IPendingCall): void {
+  private send(child: Promise<OwnedProcess>, call: MacPendingCall): void {
     void child.then(t => this.pending.has(call.id) && t.input.write(call.line));
     call.timer = setTimeout(() => {
       const progress = this.progressOf(call.id);

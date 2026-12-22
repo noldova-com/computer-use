@@ -24,6 +24,9 @@ type IMacWindowJson = import("../interfaces/i-mac-window-json.ts").IMacWindowJso
 type IMacWindowListJson = import("../interfaces/i-mac-window-list-json.ts").IMacWindowListJson;
 
 class Resources {
+  public static readonly entryMarker: string = "mac-start:entry";
+  public static readonly frameworksMarker: string = "mac-start:frameworks";
+  public static readonly appKitMarker: string = "mac-start:appKit";
   public static readonly listOnScreen: number = 1;
   public static readonly listExcludeDesktop: number = 16;
   public static readonly listIncludingWindow: number = 8;
@@ -434,14 +437,14 @@ interface IProgress {
 }
 
 const entry = Date.now();
-console.log("mac-start:entry");
+console.log(Resources.entryMarker);
 ObjC.import("Foundation");
 ObjC.import("AppKit");
 ObjC.import("CoreGraphics");
 ObjC.import("ApplicationServices");
 ObjC.import("QuartzCore");
 const frameworks = Date.now();
-console.log("mac-start:frameworks");
+console.log(Resources.frameworksMarker);
 ObjC.bindFunction("CGPreflightScreenCaptureAccess", ["bool", []]);
 ObjC.bindFunction("IsSecureEventInputEnabled", ["bool", []]);
 ObjC.bindFunction("CGEventKeyboardSetUnicodeString", ["void", ["void *", "unsigned long", "void *"]]);
@@ -1690,7 +1693,7 @@ function run(argv: readonly string[]): string {
   isDragStepHeld = argv.includes(Resources.holdDragStepArgument);
   $.NSApplication.sharedApplication.setActivationPolicy(Resources.prohibitedPolicy);
   const appKit = Date.now();
-  console.log("mac-start:appKit");
+  console.log(Resources.appKitMarker);
   const input = $.NSFileHandle.fileHandleWithStandardInput;
   const output = $.NSFileHandle.fileHandleWithStandardOutput;
   let pending = "";
