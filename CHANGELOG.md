@@ -4,6 +4,13 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.7
+
+- On macOS, the input process gets 15 seconds for each startup phase. Only progress to a new phase resets the timer. If startup stalls, the error names the phase, reports earlier timings and says whether the process was still running. Closing the module waits for the process to stop (#235).
+- The module and its packages now require Noldova Desktop `>=0.0.66 <0.1.0`, up from 0.0.55 (#216, #220, #228, #233, #237, #241).
+- The window package now takes optional `@angular/core` at `>=22.3.4 <23.0.0`, up from 22.3.3. It is built with `@noldova/ui.components.angular` 0.0.104, up from 0.0.88 (#206, #208, #210, #212, #220, #233, #241).
+- The macOS end-to-end test presses Control+Shift+Period to stop control (#224). The test app updates Angular build tools to 22.3.2 with Vite 8.3.8 and overrides tar, minimatch and semver to pick up fixes (#214, #225, #230).
+
 ## 0.0.6
 
 - On macOS, the module starts the input process during activation. Startup has its own 15-second limit, so a slow start no longer uses up the first request's 10 seconds (#202).
