@@ -739,7 +739,7 @@ export interface IMacSignatureReader {
  */
 export declare class MacScriptProcess implements IMacScriptChannel {
   /**
-   * Builds the channel. The process starts on warmup or the first call. Startup has a separate 15-second deadline.
+   * Builds the channel. The process starts on warmup or the first call. Each startup phase has 15 seconds to advance. Calls wait for readiness before they are sent.
    *
    * @param starter Starts the process, as the runtime part's context does.
    * @param program The program to start, such as `/usr/bin/osascript`.

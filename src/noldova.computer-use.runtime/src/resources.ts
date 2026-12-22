@@ -26,6 +26,7 @@ import type { IMacWindowJson } from "./interfaces/i-mac-window-json.ts";
 import type { IMacWindowListJson } from "./interfaces/i-mac-window-list-json.ts";
 import type { IWindowsDesktopApi } from "./interfaces/i-windows-desktop-api.ts";
 import type { MacScriptProgress } from "./models/mac-script-progress.ts";
+import { MacStartupProgress } from "./models/mac-startup-progress.ts";
 import type { InputSchema } from "./types/input-schema.ts";
 
 export class Resources {
@@ -572,6 +573,7 @@ export class Resources {
   public static readonly macAppleAuthority: string = "Software Signing";
   public static readonly macApplePublisher: string = "Apple";
   public static readonly macCallTimeoutMs: number = 10_000;
+  public static readonly macStartupMarkers: readonly string[] = ["mac-start:entry", "mac-start:frameworks", "mac-start:appKit"];
   public static readonly macStartupTimeoutMs: number = 15_000;
   public static readonly macSlowStartMs: number = 1000;
   public static readonly macCaptureFailed: string = "macOS's screencapture couldn't capture the window.";
@@ -893,6 +895,8 @@ export class Resources {
   public static readonly xField: string = "x";
   public static readonly yField: string = "y";
 
+  private static readonly macStartupPhases: readonly string[] = ["process launch", "macOS startup before script entry", "framework imports", "AppKit initialization", "ready signal"];
+
   public static formatClickOnlyDisallows(name: string): string {
     return `${name} is granted at the ClickOnly tier, which allows only left and middle clicks, single or double, without modifiers. Nothing was sent.`;
   }
@@ -1005,6 +1009,11 @@ export class Resources {
   }
 
   public static formatMacScriptTimedOut(method: string, timeoutMs: number, progress: MacScriptProgress): string {
+    if (progress instanceof MacStartupProgress) {
+      const times = progress.durations.map((ms, index) => `${Resources.macStartupPhases[index]} ${ms} ms`);
+      const state = progress.running === null ? "No process was reported." : progress.running ? "The process was still running." : "The process had exited.";
+      return `The macOS input process stalled during ${Resources.macStartupPhases[times.length - 1]} (limit ${timeoutMs} ms). ${state} Timings: ${times.join(", ")}.`;
+    }
     if (progress.readyMs === null)
       return `The macOS input process wasn't ready within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;
     return `The macOS input process didn't answer ${method} within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;

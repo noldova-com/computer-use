@@ -8,14 +8,15 @@
 
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 import { after, before, describe, it, mock } from "node:test";
-import { fileURLToPath } from "node:url";
 
 import {
+  MacBackend,
   MacScriptClosedException,
-  type MacScriptEndedException,
   MacScriptExitedException,
   MacScriptFailedException,
   MacScriptInputFailedException,
@@ -28,9 +29,10 @@ import {
 import { type OwnedProcess, ProcessStartFailedException } from "@noldova/desktop.runtime";
 
 import { ProgramStarterDouble } from "../doubles/program-starter-double.fixture.ts";
+import { MacScriptFixture } from "./mac-script.fixture.ts";
 
-const script = fileURLToPath(new URL("../fixtures/mac-script-double.cjs", import.meta.url));
-const TIMEOUT_MS = 10_000;
+const script = MacScriptFixture.script;
+const TIMEOUT_MS = MacScriptFixture.timeoutMs;
 const STARTUP_MS = 15_000;
 const MAX_LINE_LENGTH = 4 * 1024 * 1024;
 const ECHOED = { parameters: {}, isAscii: true };
@@ -42,21 +44,6 @@ before(() => {
 after(() => {
   mock.timers.reset();
 });
-
-async function withProcessAsync(test: (process: MacScriptProcess, starter: ProgramStarterDouble) => Promise<void>): Promise<void> {
-  const starter = new ProgramStarterDouble();
-  const channel = new MacScriptProcess(starter, process.execPath, [script], TIMEOUT_MS);
-  try {
-    await test(channel, starter);
-  } finally {
-    await channel.closeAsync();
-  }
-}
-
-async function assertEndedAsync(call: Promise<unknown>, type: abstract new (...args: never[]) => MacScriptEndedException, message: string | RegExp): Promise<void> {
-  await assert.rejects(call, type);
-  await assert.rejects(call, { message });
-}
 
 describe("MacScriptProcess, answering over one process", { concurrency: true }, () => {
   const starter = new ProgramStarterDouble();
@@ -93,23 +80,23 @@ describe("MacScriptProcess, answering over one process", { concurrency: true }, 
 
 describe("MacScriptProcess", { concurrency: true }, () => {
   for (const [method, line] of [["garbage", "not json"], ["null", "null"], ["number", "42"], ["stranger", "{\"id\":1002,\"result\":1}"], ["badError", "{\"id\":2,\"error\":5}"]] as const)
-    it(`ends the process when it answers a line it can't match (${method}), and starts a new one at the next call`, () => withProcessAsync(async (channel, starter) => {
+    it(`ends the process when it answers a line it can't match (${method}), and starts a new one at the next call`, () => MacScriptFixture.withProcessAsync(async (channel, starter) => {
       const expected = `The macOS input process answered a line of ${line.length} characters that the module can't read.`;
       const calls = [channel.callAsync("hang", {}), channel.callAsync(method, {})];
 
-      await Promise.all(calls.map(async t => await assertEndedAsync(t, MacScriptLineUnreadableException, expected)));
+      await Promise.all(calls.map(async t => await MacScriptFixture.assertEndedAsync(t, MacScriptLineUnreadableException, expected)));
       await Promise.all(calls.map(async t => await assert.rejects(t, { length: line.length })));
       assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
       assert.equal(starter.requests.length, 2);
     }));
 
-  it("reads an answer line of the longest length it reads", () => withProcessAsync(async channel => {
+  it("reads an answer line of the longest length it reads", () => MacScriptFixture.withProcessAsync(async channel => {
     const result = await channel.callAsync("long", { length: MAX_LINE_LENGTH });
 
     assert.equal(typeof result === "string" ? result.length : null, MAX_LINE_LENGTH - JSON.stringify({ id: 1, result: "" }).length);
   }));
 
-  it("ends the process once an answer sent in chunks with no line break passes the longest line it reads, without waiting for the break", () => withProcessAsync(async (channel, starter) => {
+  it("ends the process once an answer sent in chunks with no line break passes the longest line it reads, without waiting for the break", () => MacScriptFixture.withProcessAsync(async (channel, starter) => {
     const calls = [channel.callAsync("hang", {}), channel.callAsync("endless", { length: MAX_LINE_LENGTH })];
 
     await Promise.all(calls.map(async t => await assert.rejects(t, MacScriptLineUnreadableException)));
@@ -119,36 +106,36 @@ describe("MacScriptProcess", { concurrency: true }, () => {
     assert.equal(starter.requests.length, 2);
   }));
 
-  it("ends the process at once when it answers a line longer than it reads, naming only the length", () => withProcessAsync(async (channel, starter) => {
+  it("ends the process at once when it answers a line longer than it reads, naming only the length", () => MacScriptFixture.withProcessAsync(async (channel, starter) => {
     const calls = [channel.callAsync("hang", {}), channel.callAsync("long", { length: MAX_LINE_LENGTH + 1 })];
 
-    await Promise.all(calls.map(async t => await assertEndedAsync(t, MacScriptLineUnreadableException,
+    await Promise.all(calls.map(async t => await MacScriptFixture.assertEndedAsync(t, MacScriptLineUnreadableException,
       `The macOS input process answered a line of ${MAX_LINE_LENGTH + 1} characters that the module can't read.`)));
     assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
     assert.equal(starter.requests.length, 2);
   }));
 
-  it("fails the waiting calls with the exit code when the process ends", () => withProcessAsync(async channel => {
+  it("fails the waiting calls with the exit code when the process ends", () => MacScriptFixture.withProcessAsync(async channel => {
     const calls = [channel.callAsync("hang", {}), channel.callAsync("exit", {})];
 
-    await Promise.all(calls.map(async t => await assertEndedAsync(t, MacScriptExitedException, "The macOS input process ended (3).")));
+    await Promise.all(calls.map(async t => await MacScriptFixture.assertEndedAsync(t, MacScriptExitedException, "The macOS input process ended (3).")));
     await Promise.all(calls.map(async t => await assert.rejects(t, (error: unknown) => error instanceof MacScriptExitedException && error.exit.code === 3 && error.exit.signal === null && error.lastError === "")));
   }));
 
-  it("names the last line the process wrote to its errors when it ends", () => withProcessAsync(async channel => {
-    await assertEndedAsync(channel.callAsync("exitWithError", {}), MacScriptExitedException, "The macOS input process ended (4): last line");
+  it("names the last line the process wrote to its errors when it ends", () => MacScriptFixture.withProcessAsync(async channel => {
+    await MacScriptFixture.assertEndedAsync(channel.callAsync("exitWithError", {}), MacScriptExitedException, "The macOS input process ended (4): last line");
     assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
   }));
 
-  it("keeps only the first 4,096 characters of the last line the process wrote to its errors, one with no line break included", () => withProcessAsync(async channel => {
+  it("keeps only the first 4,096 characters of the last line the process wrote to its errors, one with no line break included", () => MacScriptFixture.withProcessAsync(async channel => {
     const kept = "x".repeat(4096);
     const ended = channel.callAsync("exitWithLongError", { length: 100_000 });
 
-    await assertEndedAsync(ended, MacScriptExitedException, `The macOS input process ended (4): ${kept}`);
+    await MacScriptFixture.assertEndedAsync(ended, MacScriptExitedException, `The macOS input process ended (4): ${kept}`);
     await assert.rejects(ended, (error: unknown) => error instanceof MacScriptExitedException && error.lastError === kept);
   }));
 
-  it("answers a last line the process writes with no line break before it ends", () => withProcessAsync(async (channel, starter) => {
+  it("answers a last line the process writes with no line break before it ends", () => MacScriptFixture.withProcessAsync(async (channel, starter) => {
     assert.equal(await channel.callAsync("unterminated", {}), "last");
     assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
     assert.equal(starter.requests.length, 2);
@@ -165,7 +152,7 @@ describe("MacScriptProcess", { concurrency: true }, () => {
       assert.ok(program !== undefined);
 
       streamOf(program).emit("error", failure);
-      await assertEndedAsync(waiting, MacScriptOutputFailedException, "The macOS input process's answers or errors couldn't be read: Error: The pipe broke.");
+      await MacScriptFixture.assertEndedAsync(waiting, MacScriptOutputFailedException, "The macOS input process's answers or errors couldn't be read: Error: The pipe broke.");
       await assert.rejects(waiting, { cause: failure });
       assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
       await channel.closeAsync();
@@ -175,7 +162,7 @@ describe("MacScriptProcess", { concurrency: true }, () => {
   it("fails the call when the program can't start", async () => {
     const channel = new MacScriptProcess(new ProgramStarterDouble(), path.join(tmpdir(), `missing-${randomUUID()}`), [], TIMEOUT_MS);
 
-    await assertEndedAsync(channel.callAsync("echo", {}), MacScriptStartFailedException, /^The macOS input process couldn't be started: /u);
+    await MacScriptFixture.assertEndedAsync(channel.callAsync("echo", {}), MacScriptStartFailedException, /^The macOS input process couldn't be started: /u);
     await channel.closeAsync();
   });
 
@@ -197,10 +184,10 @@ describe("MacScriptProcess", { concurrency: true }, () => {
     starter.failure = refusal;
     const refused = channel.callAsync("echo", {});
 
-    await assertEndedAsync(refused, MacScriptStartFailedException, `The macOS input process couldn't be started: ${String(refusal)}`);
+    await MacScriptFixture.assertEndedAsync(refused, MacScriptStartFailedException, `The macOS input process couldn't be started: ${String(refusal)}`);
     await assert.rejects(refused, { cause: refusal });
     starter.failure = new ProcessStartFailedException(process.execPath);
-    const call = assertEndedAsync(channel.callAsync("echo", {}), MacScriptClosedException, "The macOS input process was closed.");
+    const call = MacScriptFixture.assertEndedAsync(channel.callAsync("echo", {}), MacScriptClosedException, "The macOS input process was closed.");
     await channel.closeAsync();
     await call;
     assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
@@ -215,7 +202,7 @@ describe("MacScriptProcess", { concurrency: true }, () => {
     const waiting = channel.callAsync("hang", {});
 
     starter.programs[0]?.input.emit("error", failure);
-    await assertEndedAsync(waiting, MacScriptInputFailedException, "A request couldn't be written to the macOS input process: Error: The pipe has closed.");
+    await MacScriptFixture.assertEndedAsync(waiting, MacScriptInputFailedException, "A request couldn't be written to the macOS input process: Error: The pipe has closed.");
     await assert.rejects(waiting, { cause: failure });
     assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
     await channel.closeAsync();
@@ -228,7 +215,7 @@ describe("MacScriptProcess", { concurrency: true }, () => {
     await channel.callAsync("echo", {});
     starter.stopFailure = new Error("The program wouldn't stop.");
     const written = starter.nextWriteAsync();
-    const waiting = assertEndedAsync(channel.callAsync("hang", {}), MacScriptClosedException, "The macOS input process was closed.");
+    const waiting = MacScriptFixture.assertEndedAsync(channel.callAsync("hang", {}), MacScriptClosedException, "The macOS input process was closed.");
 
     await channel.closeAsync();
     await waiting;
@@ -239,7 +226,7 @@ describe("MacScriptProcess", { concurrency: true }, () => {
   it("fails the waiting calls when it closes, and closes again without a process", async () => {
     const channel = new MacScriptProcess(new ProgramStarterDouble(), process.execPath, [script], TIMEOUT_MS);
     await channel.closeAsync();
-    const waiting = assertEndedAsync(channel.callAsync("hang", {}), MacScriptClosedException, "The macOS input process was closed.");
+    const waiting = MacScriptFixture.assertEndedAsync(channel.callAsync("hang", {}), MacScriptClosedException, "The macOS input process was closed.");
 
     await channel.closeAsync();
     await waiting;
@@ -249,29 +236,34 @@ describe("MacScriptProcess", { concurrency: true }, () => {
 
 describe("MacScriptProcess, on the test's clock", () => {
   it("gives calls waiting through a slow start their full time and logs the phases once", async () => {
-    const starter = new ProgramStarterDouble();
-    const starts: Promise<OwnedProcess>[] = [];
-    const channel = new MacScriptProcess({
-      log: starter.log,
-      startProcessAsync: request => {
-        const start = starter.startProcessAsync(request);
-        starts.push(start);
-        return start;
-      }
-    }, process.execPath, ["-e", "process.stdin.resume()"], TIMEOUT_MS);
+    const starter = new MacScriptFixture();
+    const channel = new MacScriptProcess(starter, process.execPath, ["-e", "process.stdin.resume()"], TIMEOUT_MS);
     const start = Date.now();
     channel.warmUp();
     channel.warmUp();
     const first = channel.callAsync("echo", {});
-    const second = channel.callAsync("hang", {});
     mock.timers.tick(100);
-    await Promise.all(starts);
+    await Promise.all(starter.starts);
     const program = starter.programs[0];
     assert.ok(program !== undefined);
-    mock.timers.tick(11_900);
-    const ready = { ready: true, entry: start + 200, frameworks: start + 8000, appKit: start + 11_000 };
+    const sent = mock.method(program.input, "write");
+    const second = channel.callAsync("hang", {});
+    await Promise.resolve();
+    mock.timers.tick(10_000);
+    program.errors.emit("data", "mac-start:en");
+    program.errors.emit("data", "try\n");
+    mock.timers.tick(10_000);
+    program.errors.emit("data", "mac-start:frameworks\n");
+    mock.timers.tick(10_000);
+    program.errors.emit("data", "mac-start:appKit\n");
+    mock.timers.tick(10_000);
+    assert.equal(sent.mock.callCount(), 0);
+    const ready = { ready: true, entry: start + 10_100, frameworks: start + 20_100, appKit: start + 30_100 };
     program.output.emit("data", JSON.stringify(ready) + "\n");
-    assert.deepEqual(starter.written, ["The macOS input process took 12000 ms to get ready. Spawn 100 ms, JXA 100 ms, frameworks 7800 ms, AppKit 3000 ms, ready 1000 ms."]);
+    assert.deepEqual(starter.written, ["The macOS input process took 40100 ms to get ready. Spawn 100 ms, JXA 10000 ms, frameworks 10000 ms, AppKit 10000 ms, ready 10000 ms."]);
+    await Promise.resolve();
+    assert.equal(sent.mock.callCount(), 2);
+    sent.mock.restore();
     assert.equal(starter.requests.length, 1);
     mock.timers.tick(TIMEOUT_MS - 1);
     program.output.emit("data", '{"id":1,"result":true}\n');
@@ -282,10 +274,10 @@ describe("MacScriptProcess, on the test's clock", () => {
     await starter.endAsync();
   });
 
-  it("ends the process when a call isn't answered in time, failing every waiting call, and starts a new one at the next call", () => withProcessAsync(async (channel, starter) => {
+  it("ends the process when a call isn't answered in time, failing every waiting call, and starts a new one at the next call", () => MacScriptFixture.withProcessAsync(async (channel, starter) => {
     assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
     const expected = "The macOS input process didn't answer hang within 10000 ms, so it was ended. It had started 10000 ms earlier, was ready 10000 ms earlier and had begun hang 1 ms earlier.";
-    const hangs = Promise.all([channel.callAsync("hang", {}), channel.callAsync("hang", {})].map(async t => await assertEndedAsync(t, MacScriptTimedOutException, expected)));
+    const hangs = Promise.all([channel.callAsync("hang", {}), channel.callAsync("hang", {})].map(async t => await MacScriptFixture.assertEndedAsync(t, MacScriptTimedOutException, expected)));
     let settled = false;
     const settle = (): void => {
       settled = true;
@@ -302,54 +294,92 @@ describe("MacScriptProcess, on the test's clock", () => {
   }));
 
   it("cancels a warmup that never spawns and lets a new process answer", async () => {
-    const starter = new ProgramStarterDouble();
-    const signals: (AbortSignal | undefined)[] = [];
-    const channel = new MacScriptProcess({
-      log: starter.log,
-      startProcessAsync: request => {
-        signals.push(request.signal);
-        return signals.length === 1 ? new Promise<never>(() => undefined) : starter.startProcessAsync(request);
-      }
-    }, process.execPath, [script], TIMEOUT_MS);
+    const starter = new MacScriptFixture();
+    starter.holdSpawn = true;
+    const channel = new MacScriptProcess(starter, process.execPath, [script], TIMEOUT_MS);
     channel.warmUp();
     await channel.closeAsync();
-    assert.equal(signals[0]?.aborted, true);
+    assert.equal(starter.requests[0]?.signal?.aborted, true);
+    starter.holdSpawn = false;
     assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
     mock.timers.tick(STARTUP_MS);
     assert.deepEqual(await channel.callAsync("echo", {}), ECHOED);
-    assert.equal(signals.length, 2);
+    assert.equal(starter.requests.length, 2);
     await channel.closeAsync();
   });
 
   it("ends a hung spawn at the startup deadline", async () => {
-    const channel = new MacScriptProcess({ log: { write: () => undefined }, startProcessAsync: () => new Promise<never>(() => undefined) }, process.execPath, [script], TIMEOUT_MS);
+    const starter = new MacScriptFixture();
+    starter.holdSpawn = true;
+    const channel = new MacScriptProcess(starter, process.execPath, [script], TIMEOUT_MS);
     const echo = channel.callAsync("echo", {});
-    const call = assertEndedAsync(echo, MacScriptTimedOutException, "The macOS input process wasn't ready within 15000 ms, so it was ended. It hadn't started.");
+    const call = MacScriptFixture.assertEndedAsync(echo, MacScriptTimedOutException, "The macOS input process stalled during process launch (limit 15000 ms). No process was reported. Timings: process launch 15000 ms.");
 
     mock.timers.tick(STARTUP_MS);
     await call;
     await assert.rejects(echo, { method: "echo", timeoutMs: STARTUP_MS });
   });
 
-  it("says since when a process that never got ready had been starting", async () => {
-    const starter = new ProgramStarterDouble();
-    const starts: Promise<OwnedProcess>[] = [];
-    const channel = new MacScriptProcess({
-      log: starter.log,
-      startProcessAsync: request => {
-        const start = starter.startProcessAsync(request);
-        starts.push(start);
-
-        return start;
-      }
-    }, process.execPath, ["-e", "process.stdin.resume()"], TIMEOUT_MS);
-    const call = assertEndedAsync(channel.callAsync("listApps", {}), MacScriptTimedOutException,
-      "The macOS input process wasn't ready within 15000 ms, so it was ended. It had started 14000 ms earlier and wasn't ready.");
-
-    mock.timers.tick(1000);
-    await Promise.all(starts);
-    mock.timers.tick(STARTUP_MS - 1000);
-    await call;
-    await channel.closeAsync();
+  it("reports an exited helper when its output pipe remains open at the startup deadline", async () => {
+    const starter = new MacScriptFixture();
+    starter.heldOutput = new PassThrough();
+    const channel = new MacScriptProcess(starter, process.execPath, ["-e", "process.exit(0)"], TIMEOUT_MS);
+    const message = "The macOS input process stalled during macOS startup before script entry (limit 15000 ms). The process had exited. Timings: process launch 1000 ms, macOS startup before script entry 15000 ms.";
+    const rejected = MacScriptFixture.assertEndedAsync(channel.callAsync("listApps", {}), MacScriptTimedOutException, message);
+    try {
+      mock.timers.tick(1000);
+      const [program] = await Promise.all(starter.starts);
+      assert.ok(program !== undefined);
+      await program.exited;
+      assert.equal(program.hasExited, true);
+      mock.timers.tick(STARTUP_MS);
+      await rejected;
+      assert.deepEqual(starter.written, [message]);
+    } finally {
+      starter.heldOutput.end();
+      await channel.closeAsync();
+    }
   });
+
+  const built = fs.readFileSync(MacBackend.scriptFile, "utf8");
+  const markers = built.match(/mac-start:\w+/gu) ?? [];
+  it("keeps the built script's markers in the order the process accepts", () => {
+    assert.deepEqual(markers, ["mac-start:entry", "mac-start:frameworks", "mac-start:appKit"]);
+    assert.deepEqual([...built.matchAll(/console\.log\(Resources\.(\w+Marker)\)/gu)].map(t => t[1]), ["entryMarker", "frameworksMarker", "appKitMarker"]);
+  });
+
+  const phases = ["macOS startup before script entry", "framework imports", "AppKit initialization", "ready signal"];
+  for (const [index, phase] of phases.entries()) {
+    for (const closing of [false, true]) {
+      it(`${closing ? "closes" : "times out"} during ${phase} and leaves no child`, async () => {
+        const starter = new MacScriptFixture();
+        const channel = new MacScriptProcess(starter, process.execPath, ["-e", "process.stdin.resume()"], TIMEOUT_MS);
+        const times = ["process launch 1000 ms", ...phases.slice(0, index).map(t => `${t} 2000 ms`), `${phase} 15000 ms`];
+        const message = `The macOS input process stalled during ${phase} (limit 15000 ms). The process was still running. Timings: ${times.join(", ")}.`;
+        const call = channel.callAsync("listApps", {});
+        const rejected = closing ? assert.rejects(call, MacScriptClosedException) : MacScriptFixture.assertEndedAsync(call, MacScriptTimedOutException, message);
+        mock.timers.tick(1000);
+        await Promise.all(starter.starts);
+        const program = starter.programs[0];
+        assert.ok(program !== undefined);
+        for (const marker of markers.slice(0, index)) {
+          mock.timers.tick(2000);
+          program.errors.emit("data", `${marker}\n`);
+        }
+        mock.timers.tick(STARTUP_MS - 1);
+        program.errors.emit("data", "other output\nmac-start:unknown\n");
+        for (const marker of markers.filter((_, i) => i !== index))
+          program.errors.emit("data", `${marker}\n`);
+        assert.equal(program.hasExited, false);
+        assert.deepEqual(starter.written, []);
+        if (!closing)
+          mock.timers.tick(1);
+        await channel.closeAsync();
+        await rejected;
+        assert.equal(program.hasExited, true);
+        mock.timers.tick(STARTUP_MS);
+        assert.deepEqual(starter.written, closing ? [] : [message]);
+      });
+    }
+  }
 });

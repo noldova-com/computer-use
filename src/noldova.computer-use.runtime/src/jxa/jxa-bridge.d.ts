@@ -6,6 +6,12 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+interface IJxaConsole {
+  log(message: string): void;
+}
+
+declare const console: IJxaConsole;
+
 interface IJxaObject<T> {
   readonly js: T | undefined;
   isNil(): boolean;
