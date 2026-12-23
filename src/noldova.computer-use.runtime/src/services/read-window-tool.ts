@@ -118,7 +118,7 @@ export class ReadWindowTool implements IComputerTool {
       tree = await this.backend.readControlsAsync(window.target, under === null ? null : under.handle, context.signal);
     } catch (error) {
       if (context.signal.aborted)
-        throw CallFailures.ofAbort(context.signal, false);
+        throw CallFailures.ofAbort(context.signal, false, error);
       if (!BackendFailures.isBackendFailure(error))
         throw error;
 

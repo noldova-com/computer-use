@@ -98,9 +98,9 @@ describe("the macOS backend's timing promises, each a limit that a busy machine 
     try {
       hand = await MacHand.startCountedAsync(handTo, TIMEOUT_MS);
       input = new MacScriptProcess(starter, "/usr/bin/osascript", ["-l", "JavaScript", MacBackend.scriptFile], TIMEOUT_MS);
-      await input.callAsync("startWatch", {});
+      await input.callAsync("startWatch", {}, AbortSignal.timeout(TIMEOUT_MS));
       await hand.armAsync(1, HAND_AFTER_COUNTED_MS_CLEAR_OF_THE_WINDOW_SERVERS_MERGE, TIMEOUT_MS, GAP_STEP_MS_ROOM_FOR_THE_HANDS_MOVE + HAND_COUNT_AFTER_SECOND_STEP_MS);
-      const outcome = await input.callAsync("glidePointer", { target, points: [{ x: to.x, y: to.y }], steps });
+      const outcome = await input.callAsync("glidePointer", { target, points: [{ x: to.x, y: to.y }], steps }, AbortSignal.timeout(TIMEOUT_MS));
 
       return { outcome, counted: await hand.countedAsync(TIMEOUT_MS) };
     } finally {

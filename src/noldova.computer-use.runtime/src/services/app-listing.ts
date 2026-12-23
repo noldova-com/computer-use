@@ -20,7 +20,7 @@ export class AppListing {
       apps = await backend.listAppsAsync(signal);
     } catch (error) {
       if (signal.aborted)
-        throw CallFailures.ofAbort(signal, false);
+        throw CallFailures.ofAbort(signal, false, error);
       if (!BackendFailures.isBackendFailure(error))
         throw error;
 

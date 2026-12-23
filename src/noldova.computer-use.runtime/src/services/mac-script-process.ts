@@ -6,10 +6,11 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import { addAbortListener } from "node:events";
 import { tmpdir } from "node:os";
 import { finished } from "node:stream/promises";
 
-import { type OwnedProcess, ProcessRequest } from "@noldova/desktop.runtime";
+import { type OwnedProcess, type ProcessExit, ProcessRequest, ToolAbortReason } from "@noldova/desktop.runtime";
 
 import { MacScriptClosedException } from "../exceptions/mac-script-closed.exception.ts";
 import type { MacScriptEndedException } from "../exceptions/mac-script-ended.exception.ts";
@@ -19,6 +20,7 @@ import { MacScriptInputFailedException } from "../exceptions/mac-script-input-fa
 import { MacScriptLineUnreadableException } from "../exceptions/mac-script-line-unreadable.exception.ts";
 import { MacScriptOutputFailedException } from "../exceptions/mac-script-output-failed.exception.ts";
 import { MacScriptStartFailedException } from "../exceptions/mac-script-start-failed.exception.ts";
+import { MacScriptStartingException } from "../exceptions/mac-script-starting.exception.ts";
 import { MacScriptTimedOutException } from "../exceptions/mac-script-timed-out.exception.ts";
 import type { IMacScriptChannel } from "../interfaces/i-mac-script-channel.ts";
 import type { IProgramStarter } from "../interfaces/i-program-starter.ts";
@@ -37,12 +39,14 @@ export class MacScriptProcess implements IMacScriptChannel {
   private readonly stops: Set<Promise<void>> = new Set();
   private readonly timeoutMs: number;
   private child: Promise<OwnedProcess> | null = null;
+  private exitTimer: NodeJS.Timeout | undefined = undefined;
   private nextId: number = 1;
+  private phaseAt: number = 0;
   private readyAt: number | null = null;
   private requestedAt: number = 0;
   private spawn: AbortController | null = null;
+  private started: OwnedProcess | null = null;
   private startedAt: number | null = null;
-  private startupTimer: NodeJS.Timeout | undefined = undefined;
 
   public constructor(starter: IProgramStarter, program: string, parameters: readonly string[], timeoutMs: number) {
     this.parameters = parameters;
@@ -56,15 +60,18 @@ export class MacScriptProcess implements IMacScriptChannel {
       void this.startAsync();
   }
 
-  public async callAsync(method: string, parameters: object): Promise<unknown> {
+  public async callAsync(method: string, parameters: object, signal: AbortSignal): Promise<unknown> {
+    signal.throwIfAborted();
     const starting = this.child ?? this.startAsync();
     const id = this.nextId++;
     const line = JSON.stringify({ id, method, parameters }).replace(Resources.nonAsciiPattern, MacScriptProcess.escape) + Resources.lineBreak;
 
     return await new Promise((resolve, reject) => {
-      const call = new MacPendingCall(id, line, method, resolve, reject);
+      const call = new MacPendingCall(id, line, method, Date.now(), resolve, reject);
       this.pending.set(id, call);
-      if (this.readyAt !== null)
+      if (this.readyAt === null)
+        call.leaving = addAbortListener(signal, () => this.leave(starting, call, signal));
+      else
         this.send(starting, call);
     });
   }
@@ -76,7 +83,20 @@ export class MacScriptProcess implements IMacScriptChannel {
     await Promise.all(this.stops);
   }
 
+  private leave(starting: Promise<OwnedProcess>, call: MacPendingCall, signal: AbortSignal): void {
+    const now = Date.now();
+    const progress = this.startupProgressAt(now);
+    this.pending.delete(call.id);
+    call.reject(new MacScriptStartingException(call.method, progress));
+    if (signal.reason !== ToolAbortReason.DeadlineReached || now - this.phaseAt < this.timeoutMs)
+      return;
+
+    this.starter.log.write(Resources.formatMacScriptTimedOut(call.method, now - call.requestedAt, progress));
+    this.end(starting, t => new MacScriptTimedOutException(t.method, now - t.requestedAt, progress));
+  }
+
   private send(child: Promise<OwnedProcess>, call: MacPendingCall): void {
+    call.endWait();
     void child.then(t => this.pending.has(call.id) && t.input.write(call.line));
     call.timer = setTimeout(() => {
       const progress = this.progressOf(call.id);
@@ -91,30 +111,32 @@ export class MacScriptProcess implements IMacScriptChannel {
     this.child = starting;
     this.begun.clear();
     this.readyAt = null;
+    this.started = null;
     this.startedAt = null;
     this.phases.length = 0;
-    this.advance(starting, null);
+    this.advance();
     starting.then(t => this.watch(starting, t), (error: unknown) => this.end(starting, () => new MacScriptStartFailedException(error)));
 
     return starting;
   }
 
-  private advance(starting: Promise<OwnedProcess>, child: OwnedProcess | null): void {
-    clearTimeout(this.startupTimer);
-    this.phases.push(Date.now());
-    this.startupTimer = setTimeout(() => {
-      const now = Date.now();
-      const durations = this.phases.map((at, index) => (this.phases[index + 1] ?? now) - at);
-      const progress = new MacStartupProgress(MacScriptProcess.ageOf(this.startedAt, now), durations, child === null ? null : !child.hasExited);
-      this.starter.log.write(Resources.formatMacScriptTimedOut("", Resources.macStartupTimeoutMs, progress));
-      this.end(starting, method => new MacScriptTimedOutException(method, Resources.macStartupTimeoutMs, progress));
-    }, Resources.macStartupTimeoutMs);
+  private advance(): void {
+    this.phaseAt = Date.now();
+    this.phases.push(this.phaseAt);
+  }
+
+  private startupProgressAt(now: number): MacStartupProgress {
+    const durations = this.phases.map((at, index) => (this.phases[index + 1] ?? now) - at);
+
+    return new MacStartupProgress(MacScriptProcess.ageOf(this.startedAt, now), Resources.macStartupPhaseAt(durations.length - 1), durations,
+      this.started === null ? null : !this.started.hasExited);
   }
 
   private watch(starting: Promise<OwnedProcess>, child: OwnedProcess): void {
     if (this.child === starting) {
+      this.started = child;
       this.startedAt = Date.now();
-      this.advance(starting, child);
+      this.advance();
     }
     child.input.on("error", (error: unknown) => this.end(starting, () => new MacScriptInputFailedException(error)));
     let lastError = "";
@@ -125,16 +147,21 @@ export class MacScriptProcess implements IMacScriptChannel {
       partialError = lines.splice(-1).join("").slice(0, Resources.macScriptMaxErrorLength);
       for (const line of lines) {
         if (this.child === starting && this.readyAt === null && line === Resources.macStartupMarkers[this.phases.length - 2])
-          this.advance(starting, child);
+          this.advance();
         else if (!Resources.macStartupMarkers.includes(line))
           lastError = line.slice(0, Resources.macScriptMaxErrorLength);
       }
     });
     let partial = "";
+    const endExited = (exit: ProcessExit): void => this.end(starting, () => new MacScriptExitedException(exit, partialError === "" ? lastError : partialError));
+    void child.exited.then(exit => {
+      if (this.child === starting && this.readyAt === null)
+        this.exitTimer = setTimeout(endExited, Resources.macExitReadMs, exit);
+    });
     void Promise.all([child.exited, finished(child.errors), finished(child.output)]).then(([exit]) => {
       if (this.child === starting && partial !== "")
         this.answer(starting, partial);
-      this.end(starting, () => new MacScriptExitedException(exit, partialError === "" ? lastError : partialError));
+      endExited(exit);
     }, (error: unknown) => this.end(starting, () => new MacScriptOutputFailedException(error)));
     child.output.setEncoding(Resources.textEncoding);
     child.output.on("data", (chunk: string) => {
@@ -165,7 +192,6 @@ export class MacScriptProcess implements IMacScriptChannel {
     }
     const answer = typeof value === "object" ? value : null;
     if (answer !== null && "ready" in answer && answer.ready === true && this.readyAt === null) {
-      clearTimeout(this.startupTimer);
       this.readyAt = Date.now();
       for (const waiting of this.pending.values())
         this.send(child, waiting);
@@ -188,7 +214,7 @@ export class MacScriptProcess implements IMacScriptChannel {
 
     this.begun.delete(call.id);
     this.pending.delete(call.id);
-    clearTimeout(call.timer);
+    call.end();
     if (typeof error === "string")
       call.reject(new MacScriptFailedException(call.method, error));
     else
@@ -210,11 +236,11 @@ export class MacScriptProcess implements IMacScriptChannel {
     return Array.from({ length: character.length }, (_, i) => Resources.formatUnicodeEscape(character.charCodeAt(i))).join("");
   }
 
-  private end(child: Promise<OwnedProcess>, ended: (method: string) => MacScriptEndedException): void {
+  private end(child: Promise<OwnedProcess>, ended: (call: MacPendingCall) => MacScriptEndedException): void {
     if (this.child !== child)
       return;
 
-    clearTimeout(this.startupTimer);
+    clearTimeout(this.exitTimer);
     this.child = null;
     if (this.startedAt === null)
       this.spawn?.abort();
@@ -229,8 +255,8 @@ export class MacScriptProcess implements IMacScriptChannel {
     const calls = [...this.pending.values()];
     this.pending.clear();
     for (const call of calls) {
-      clearTimeout(call.timer);
-      call.reject(ended(call.method));
+      call.end();
+      call.reject(ended(call));
     }
   }
 }

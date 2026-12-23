@@ -25,7 +25,7 @@ export class MacWindowBackend implements IWindowBackend {
 
   public async getForegroundWindowAsync(signal: AbortSignal): Promise<WindowInfo | null> {
     signal.throwIfAborted();
-    const window = await this.api.getForegroundWindowAsync();
+    const window = await this.api.getForegroundWindowAsync(signal);
     if (window === null)
       return null;
 
@@ -35,7 +35,7 @@ export class MacWindowBackend implements IWindowBackend {
 
   public async listStackAsync(signal: AbortSignal): Promise<WindowStack> {
     signal.throwIfAborted();
-    const list = await this.api.listWindowsAsync();
+    const list = await this.api.listWindowsAsync(signal);
     const windows = list.windows.map(t => BackendAnswers.read(Resources.macScriptMethods.listWindows, t,
       () => new StackedWindow(t.bundleId === "" ? null : AppIdentity.ofMacBundleId(t.bundleId), t.windowId, new DesktopRect(t.x, t.y, t.width, t.height))));
 

@@ -113,7 +113,7 @@ export class ScreenPoints {
       spot = await this.controls.findControlAsync(window.target, handle, signal);
     } catch (error) {
       if (signal.aborted)
-        throw CallFailures.ofAbort(signal, false);
+        throw CallFailures.ofAbort(signal, false, error);
       if (!BackendFailures.isBackendFailure(error))
         throw error;
 
@@ -146,7 +146,7 @@ export class ScreenPoints {
       return await this.input.readPointerAsync(signal);
     } catch (error) {
       if (signal.aborted)
-        throw CallFailures.ofAbort(signal, false);
+        throw CallFailures.ofAbort(signal, false, error);
       if (!BackendFailures.isBackendFailure(error))
         throw error;
 
@@ -159,7 +159,7 @@ export class ScreenPoints {
       return await this.capture.measureDisplayAsync(displayId, signal);
     } catch (error) {
       if (signal.aborted)
-        throw CallFailures.ofAbort(signal, false);
+        throw CallFailures.ofAbort(signal, false, error);
       if (error instanceof RefusalException)
         throw CallFailures.ofRefusal(error, false);
       if (!BackendFailures.isBackendFailure(error))

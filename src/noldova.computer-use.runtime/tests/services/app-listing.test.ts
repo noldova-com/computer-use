@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { AppInfo } from "@noldova/computer-use.runtime";
+import { MacScriptStartingException, MacStartupProgress } from "@noldova/computer-use.runtime/macos";
 import { PermissionOption, ToolAbortReason, ToolFailureCode, ToolFailureException } from "@noldova/desktop.runtime";
 
 import { RuntimeHarness } from "./runtime-harness.fixture.ts";
@@ -53,6 +54,24 @@ describe("the app listing", () => {
     harness.answerer.answer(pending.id, PermissionOption.AllowOnce);
 
     await RuntimeHarness.assertFailsAsync(call, ToolFailureCode.Stopped);
+  });
+
+  it("names the step the macOS input process had reached when the call's deadline comes while it starts", async () => {
+    const harness = await RuntimeHarness.startAsync();
+    const controller = new AbortController();
+    const waited = new MacScriptStartingException("listApps", new MacStartupProgress(9000, "framework imports", [1000, 9000], true));
+
+    const call = harness.callDirectlyAsync("computer_list_apps", {}, controller.signal);
+    const pending = await harness.answerer.nextAsync();
+    harness.apps.listAppsAsync = async () => {
+      controller.abort(ToolAbortReason.DeadlineReached);
+
+      throw waited;
+    };
+    harness.answerer.answer(pending.id, PermissionOption.AllowOnce);
+
+    await RuntimeHarness.assertFailsAsync(call, ToolFailureCode.TimedOut, /^The call passed its deadline before any input was sent\. The macOS input process was still starting, at this step: framework imports\.$/);
+    await assert.rejects(call, { cause: waited });
   });
 
   it("fails by the call's end when the call ends while the backend lists", async () => {

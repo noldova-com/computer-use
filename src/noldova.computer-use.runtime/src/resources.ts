@@ -424,6 +424,7 @@ export class Resources {
   public static readonly borderWidthRem: number = 0.25;
   public static readonly pixelsPerRem: number = 16;
   public static readonly showBorderSetting: string = "computer-use.showBorder";
+  public static readonly borderCallMs: number = 10_000;
   public static readonly borderCheckMs: number = 1000;
   public static readonly borderHideTries: number = 3;
   public static readonly fallbackBorderColor: string = "#005FB8";
@@ -574,7 +575,9 @@ export class Resources {
   public static readonly macApplePublisher: string = "Apple";
   public static readonly macCallTimeoutMs: number = 10_000;
   public static readonly macStartupMarkers: readonly string[] = ["mac-start:entry", "mac-start:frameworks", "mac-start:appKit"];
-  public static readonly macStartupTimeoutMs: number = 15_000;
+  public static readonly macExitReadMs: number = 1000;
+  public static readonly macReleaseWaitMs: number = 60_000;
+  public static readonly macWatchWaitMs: number = 5000;
   public static readonly macSlowStartMs: number = 1000;
   public static readonly macCaptureFailed: string = "macOS's screencapture couldn't capture the window.";
   public static readonly macCaptureFolderName: string = "noldova-computer-use-captures";
@@ -1009,14 +1012,23 @@ export class Resources {
   }
 
   public static formatMacScriptTimedOut(method: string, timeoutMs: number, progress: MacScriptProgress): string {
-    if (progress instanceof MacStartupProgress) {
-      const times = progress.durations.map((ms, index) => `${Resources.macStartupPhases[index]} ${ms} ms`);
-      const state = progress.running === null ? "No process was reported." : progress.running ? "The process was still running." : "The process had exited.";
-      return `The macOS input process stalled during ${Resources.macStartupPhases[times.length - 1]} (limit ${timeoutMs} ms). ${state} Timings: ${times.join(", ")}.`;
-    }
+    if (progress instanceof MacStartupProgress)
+      return `The macOS input process stopped at one step of its start while ${method} waited ${timeoutMs} ms, so it was ended. ${Resources.formatMacStartup(progress)}`;
     if (progress.readyMs === null)
       return `The macOS input process wasn't ready within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;
     return `The macOS input process didn't answer ${method} within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;
+  }
+
+  public static formatMacScriptStarting(method: string, progress: MacStartupProgress): string {
+    return `The macOS input process was still starting when the wait of ${method} ended, so it wasn't sent. ${Resources.formatMacStartup(progress)}`;
+  }
+
+  public static formatDeadlineWhileStarting(step: string): string {
+    return `${Resources.abortDeadlineReached} The macOS input process was still starting, at this step: ${step}.`;
+  }
+
+  public static macStartupPhaseAt(index: number): string {
+    return `${Resources.macStartupPhases[index]}`;
   }
 
   public static formatInvalidMacBundleId(bundleId: string): string {
@@ -1233,6 +1245,12 @@ export class Resources {
 
   public static formatUnicodeEscape(unit: number): string {
     return `\\u${unit.toString(Resources.hexRadix).padStart(Resources.unicodeEscapeDigits, "0")}`;
+  }
+
+  private static formatMacStartup(progress: MacStartupProgress): string {
+    const times = progress.durations.map((ms, index) => `${Resources.macStartupPhaseAt(index)} ${ms} ms`);
+    const state = progress.running === null ? "No process was reported." : progress.running ? "The process was still running." : "The process had exited.";
+    return `Its step was ${progress.step}. ${state} Timings: ${times.join(", ")}.`;
   }
 
   private static formatMacScriptProgress(method: string, progress: MacScriptProgress): string {

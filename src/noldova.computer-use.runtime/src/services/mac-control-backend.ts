@@ -69,7 +69,7 @@ export class MacControlBackend implements IControlBackend {
     const bounds = new ControlBounds();
     const controls: ControlInfo[] = [];
     const answer = Resources.macScriptMethods.readControls;
-    let slice = await this.api.readControlsAsync(MacControlBackend.toTarget(target), underHandle, Resources.controlReadTimeoutMs);
+    let slice = await this.api.readControlsAsync(MacControlBackend.toTarget(target), underHandle, Resources.controlReadTimeoutMs, signal);
     for (;;) {
       signal.throwIfAborted();
       const read = slice;
@@ -77,13 +77,13 @@ export class MacControlBackend implements IControlBackend {
         MacControlBackend.roleOf(t.role, t.subrole), t.name, t.value, MacControlBackend.statesOf(t), bounds.cut(t.handle, t.parentHandle, t)))));
       if (read.isDone)
         return BackendAnswers.read(answer, read, () => new ControlTree(controls, read.leftOut, read.timedOut));
-      slice = await this.api.continueControlsAsync(read.read);
+      slice = await this.api.continueControlsAsync(read.read, signal);
     }
   }
 
   public async findControlAsync(_target: InputTarget, handle: string, signal: AbortSignal): Promise<ControlSpot | null> {
     signal.throwIfAborted();
-    const spot = await this.api.findControlAsync(handle);
+    const spot = await this.api.findControlAsync(handle, signal);
     signal.throwIfAborted();
     if (spot === null)
       return null;
@@ -94,7 +94,7 @@ export class MacControlBackend implements IControlBackend {
 
   public async isControlAtAsync(_target: InputTarget, handle: string, at: DesktopPoint, signal: AbortSignal): Promise<boolean> {
     signal.throwIfAborted();
-    const isHit = await this.api.hitsControlAsync(handle, at.x, at.y, Resources.controlSearchTimeoutMs);
+    const isHit = await this.api.hitsControlAsync(handle, at.x, at.y, Resources.controlSearchTimeoutMs, signal);
     signal.throwIfAborted();
 
     return isHit;

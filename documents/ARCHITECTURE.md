@@ -238,6 +238,7 @@ The macOS input process is a classic `osascript` script, outside Node, so it can
 None reaches a caller as it is: only its text crosses the process boundary, on the process's answer line, and `MacScriptProcess` wraps each in `MacScriptFailedException`, which keeps the method and the script's text as its facts, `method` and `scriptMessage`, and formats its message from the runtime's resources.
 The script refuses a request's malformed fields, by type and range, before it acts.
 The process also writes a line once its script is loaded and one as it begins each request, so `MacScriptTimedOutException` says how long before the end the process started, was ready and began the call, or that it hadn't.
+`MacScriptStartingException` says that a call's wait ended while the process was still starting, so the call was never sent, and at which step the start was.
 When startup takes over a second, the module logs elapsed milliseconds for spawning the process, entering JXA, loading frameworks, initializing AppKit and delivering the ready signal. The log contains no request data.
 
 The protocol's exceptions write out their `name`, since the window part ships minified.
@@ -624,10 +625,17 @@ The published registry differs from what section 4 asked for in ways the module 
      macOS runs it as a classic script with no imports, so it can't read the runtime's `Resources`, and keeps its own texts and numbers in a `Resources` class at its top; its errors reach the runtime as text only ([Failures](#failures)).
      `osascript` runs it as a child of the runtime, so macOS checks the runtime's responsible process for its grants; it reads one JSON request a line, answers each with one line, and checks the target and sends the input in one step.
      The runtime ends a process that doesn't answer a call within 10 seconds, so no call's work grows with the Mac: the app list reads the apps' paths in one call, then describes the apps 16 at a time, each once, and another call, such as the border's, runs between them.
-     The helper has 15 seconds each to spawn, enter the script, import the frameworks, initialize AppKit and report readiness.
+     A start has five steps: spawning the process, entering the script, importing the frameworks, initializing AppKit and reporting readiness.
+     No limit of its own ends a start that goes on, since a busy Mac can need long for one step.
      The script reports entry, imports and AppKit on standard error so it can signal entry before importing Foundation.
-     Only the next expected marker advances the startup timer. On timeout the log and the waiting calls report the stalled phase, elapsed times at the parent and whether the process was still running.
-     The parent holds calls until readiness. Waiting calls get their full 10 seconds from readiness. Later calls get 10 seconds from submission. A timeout ends the process and fails all pending calls without replaying any of them. A later call starts a new process.
+     Only the next expected marker moves the start to its next step.
+     The parent holds calls until readiness, each as long as its own signal lets it.
+     A call that is stopped or cancelled, or whose deadline passes, leaves alone and is never sent, and the others wait on.
+     When a deadline passes, the failure names the step the start is at.
+     When the start has then been at that step for at least 10 seconds, whichever step the call began at, it counts as hung: the process is ended, the log and the waiting calls say its step, the elapsed times and whether it was still running, and the next call starts a new process.
+     A process that ends during its start fails the waiting calls at once with its exit code and its last error line; when something else holds its output open, they fail a second later.
+     Calls that belong to no tool call have waits of their own: 5 seconds to poll or stop the watch, 10 for the border and 60 to release a drag's button, and the end of such a wait never ends the process.
+     Waiting calls get their full 10 seconds from readiness. Later calls get 10 seconds from submission. A call that isn't answered in time ends the process and fails all pending calls without replaying any of them. A later call starts a new process.
      The module needs no entitlement and no Info.plist key, since neither it nor `screencapture` is native code of the module's.
      The runtime package lists the script under `noldovaDesktop.unpacked`, so a packaged app keeps a copy of it outside its `app.asar` archive, which `osascript` can't read, and the module runs that copy through `PackagedPath.unpacked`.
      Before each capture and each input, the module checks the Screen Recording grant through Core Graphics and the Accessibility grant through the Accessibility API.

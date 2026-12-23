@@ -35,7 +35,7 @@ export class MacScriptChannelDouble implements IMacScriptChannel {
     this.warmUpCount += 1;
   }
 
-  public async callAsync(method: string, parameters: object): Promise<unknown> {
+  public async callAsync(method: string, parameters: object, _signal: AbortSignal): Promise<unknown> {
     this.calls.push({ method, parameters });
     if (this.failures.has(method))
       throw new MacScriptFailedException(method, `${method} failed`);

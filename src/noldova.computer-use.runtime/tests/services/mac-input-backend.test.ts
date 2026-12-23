@@ -24,7 +24,7 @@ import {
   RefusalReasonUnknownException,
   ScrollAmount
 } from "@noldova/computer-use.runtime";
-import { MacScriptClosedException, MacScriptFailedException, MacScriptProgress, MacScriptTimedOutException, MacStopFolderFailedException } from "@noldova/computer-use.runtime/macos";
+import { MacScriptClosedException, MacScriptFailedException, MacScriptProgress, MacScriptStartingException, MacScriptTimedOutException, MacStartupProgress, MacStopFolderFailedException } from "@noldova/computer-use.runtime/macos";
 import { ArgumentOutOfRangeException } from "@noldova/context.exceptions";
 
 import { HangGuard } from "./hang-guard.fixture.ts";
@@ -151,6 +151,18 @@ describe("the macOS backend's input", () => {
 
     assert.deepEqual(channel.named("release"), [{ button: PointerButton.Right.value, modifiers: [ModifierKey.Shift.value, ModifierKey.Alt.value] }]);
     assert.deepEqual(written, []);
+  });
+
+  it("sends no release for a drag whose wait for the input process's start ended, since the drag was never sent", async () => {
+    const { channel, backend } = MacBackendHarness.start();
+    const waited = new MacScriptStartingException("drag", new MacStartupProgress(1000, "framework imports", [1000], true));
+    channel.answers.setBy("drag", () => {
+      throw waited;
+    });
+
+    await assert.rejects(backend.input.dragAsync(TARGET, new DesktopPoint(1, 2), new DesktopPoint(3, 4), PointerButton.Left, [ModifierKey.Shift], HangGuard.signal()), error => error === waited);
+
+    assert.deepEqual(channel.named("release"), []);
   });
 
   it("sends no release for a drag the input process's close ends, since no process may start after the close", async () => {

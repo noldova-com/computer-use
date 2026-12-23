@@ -24,11 +24,11 @@ export class MacBorderBackend implements IBorderBackend {
 
   public async showAsync(frames: readonly BorderFrame[], color: string, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
-    await this.api.showBorderAsync(frames.map(t => ({ x: t.bounds.x, y: t.bounds.y, width: t.bounds.width, height: t.bounds.height, thickness: t.thickness })), color);
+    await this.api.showBorderAsync(frames.map(t => ({ x: t.bounds.x, y: t.bounds.y, width: t.bounds.width, height: t.bounds.height, thickness: t.thickness })), color, signal);
   }
 
   public async hideAsync(signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
-    await this.api.hideBorderAsync();
+    await this.api.hideBorderAsync(signal);
   }
 }

@@ -108,7 +108,7 @@ export class ControlSwitch {
       await this.watch.startAsync(signal);
     } catch (error) {
       if (signal.aborted)
-        throw CallFailures.ofAbort(signal, false);
+        throw CallFailures.ofAbort(signal, false, error);
       if (!BackendFailures.isBackendFailure(error))
         throw error;
 

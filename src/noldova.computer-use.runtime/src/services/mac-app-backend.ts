@@ -31,7 +31,7 @@ export class MacAppBackend implements IAppBackend {
 
   public async listAppsAsync(signal: AbortSignal): Promise<readonly AppInfo[]> {
     signal.throwIfAborted();
-    const list = await this.api.listAppsAsync(this.hostPath);
+    const list = await this.api.listAppsAsync(this.hostPath, signal);
     const runningApps = await this.describeAppsAsync([...new Set(list.running)], signal);
     const installedApps = await this.describeAppsAsync([...new Set(list.installed)].filter(t => !list.running.includes(t)), signal);
     const running = new Set(runningApps.map(t => AppIdentity.ofMacBundleId(t.bundleId).id));
@@ -48,7 +48,7 @@ export class MacAppBackend implements IAppBackend {
 
   public async describeAppAsync(identity: AppIdentity, iconSize: number, signal: AbortSignal): Promise<AppDescription | null> {
     signal.throwIfAborted();
-    const app = await this.api.describeBundleAsync(identity.id, iconSize);
+    const app = await this.api.describeBundleAsync(identity.id, iconSize, signal);
     signal.throwIfAborted();
     if (app === null)
       return null;
@@ -62,7 +62,7 @@ export class MacAppBackend implements IAppBackend {
     const apps: IMacAppJson[] = [];
     for (let index = 0; index < paths.length; index += Resources.macDescribedAppCount) {
       signal.throwIfAborted();
-      apps.push(...await this.api.describeAppsAsync(paths.slice(index, index + Resources.macDescribedAppCount)));
+      apps.push(...await this.api.describeAppsAsync(paths.slice(index, index + Resources.macDescribedAppCount), signal));
     }
     signal.throwIfAborted();
 

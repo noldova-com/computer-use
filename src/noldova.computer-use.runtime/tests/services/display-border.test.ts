@@ -7,6 +7,7 @@
  */
 
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import fs from "node:fs";
 import { describe, it, type TestContext } from "node:test";
 
@@ -69,6 +70,7 @@ class BorderRun {
 const SHOW_BORDER = "computer-use.showBorder";
 const SET_COLOR = "computer-use.borderColorSet";
 const CHECK_MS = 1000;
+const CALL_MS = 10_000;
 const PRIMARY = new Display("1", 0, 0, 1920, 1080, 1, true);
 const SCALED = new Display("2", -1280, 0, 2560, 1440, 1.5, false);
 const PRIMARY_FRAME = [0, 0, 1920, 1080, 4];
@@ -239,6 +241,35 @@ describe("the border", () => {
 
     assert.deepEqual(run.harness.backend.border.calls.map(t => t?.color ?? null), [kitAccent(), null, null, null]);
     assert.deepEqual(run.harness.context.written, Array(2).fill("Computer use couldn't show or hide its border: Error: gone"));
+  });
+
+  it("gives each hide 10 seconds as the module is switched off, so a hide that gets no answer doesn't hold it", async t => {
+    const run = await startAsync(t, [PRIMARY]);
+    const first = run.harness.context;
+    await run.controlAsync();
+    let hidden = Promise.withResolvers<void>();
+    let count = 0;
+    let isOff = false;
+    t.mock.method(run.harness.backend.border, "hideAsync", async (signal: AbortSignal): Promise<void> => {
+      count += 1;
+      hidden.resolve();
+      await once(signal, "abort");
+      signal.throwIfAborted();
+    });
+
+    const off = run.harness.switchAsync(false).then(() => {
+      isOff = true;
+    });
+    for (;;) {
+      await Promise.race([hidden.promise, off]);
+      if (isOff)
+        break;
+      hidden = Promise.withResolvers<void>();
+      t.mock.timers.tick(CALL_MS);
+    }
+
+    assert.ok(count >= 3, `The border was hidden ${count} times.`);
+    assert.equal(first.written.length, count);
   });
 
   it("hides when the module is switched off while it shows", async t => {

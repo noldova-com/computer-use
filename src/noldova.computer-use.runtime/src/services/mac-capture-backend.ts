@@ -33,8 +33,8 @@ export class MacCaptureBackend implements ICaptureBackend {
 
   public async measureDisplayAsync(displayId: string, signal: AbortSignal): Promise<CaptureLayout> {
     signal.throwIfAborted();
-    await this.checkGrantAsync();
-    const display = (await this.api.listDisplaysAsync()).find(t => t.id === displayId);
+    await this.checkGrantAsync(signal);
+    const display = (await this.api.listDisplaysAsync(signal)).find(t => t.id === displayId);
     if (display === undefined)
       throw new RefusalException(RefusalReason.OutsideDisplays, false);
 
@@ -44,13 +44,13 @@ export class MacCaptureBackend implements ICaptureBackend {
 
   public async captureWindowAsync(window: StackedWindow, signal: AbortSignal): Promise<WindowImage | null> {
     signal.throwIfAborted();
-    await this.checkGrantAsync();
-    if (!(await this.isShownAsync(window)))
+    await this.checkGrantAsync(signal);
+    if (!(await this.isShownAsync(window, signal)))
       return null;
 
     const png = await this.capturer.captureWindowAsync(window.windowId, signal).catch(async (error: unknown) => {
       signal.throwIfAborted();
-      if (!(error instanceof MacCaptureFailedException) || await this.isShownAsync(window))
+      if (!(error instanceof MacCaptureFailedException) || await this.isShownAsync(window, signal))
         throw error;
 
       return null;
@@ -62,13 +62,13 @@ export class MacCaptureBackend implements ICaptureBackend {
     return new WindowImage(image.width, image.height, image.bgra);
   }
 
-  private async checkGrantAsync(): Promise<void> {
-    if (!(await this.api.checkGrantsAsync()).screenRecording)
+  private async checkGrantAsync(signal: AbortSignal): Promise<void> {
+    if (!(await this.api.checkGrantsAsync(signal)).screenRecording)
       throw new RefusalException(RefusalReason.DesktopOnlyCapture, false);
   }
 
-  private async isShownAsync(window: StackedWindow): Promise<boolean> {
-    const shown = await this.api.readWindowAsync(window.windowId);
+  private async isShownAsync(window: StackedWindow, signal: AbortSignal): Promise<boolean> {
+    const shown = await this.api.readWindowAsync(window.windowId, signal);
     const frame = window.frame;
 
     return shown !== null && shown.bundleId === window.app?.id && shown.x === frame.x && shown.y === frame.y

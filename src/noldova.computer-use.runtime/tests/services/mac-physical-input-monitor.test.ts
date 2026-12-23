@@ -7,16 +7,25 @@
  */
 
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { after, describe, it, type TestContext } from "node:test";
 
 import { type Heartbeat, KeyName, MonitorRunningException, type PhysicalInput, PhysicalInputKind } from "@noldova/computer-use.runtime";
-import type { MacBackend } from "@noldova/computer-use.runtime/macos";
+import {
+  type MacBackend,
+  MacScriptFailedException,
+  MacScriptProgress,
+  MacScriptStartingException,
+  MacScriptTimedOutException,
+  MacStartupProgress
+} from "@noldova/computer-use.runtime/macos";
 
 import type { MacScriptChannelDouble } from "../doubles/mac-script-channel-double.fixture.ts";
 import { HangGuard } from "./hang-guard.fixture.ts";
 import { MacBackendHarness } from "./mac-backend-harness.fixture.ts";
 
 const INTERVAL_MS = 500;
+const WAIT_MS = 5000;
 
 after(() => {
   MacBackendHarness.removeStops();
@@ -132,6 +141,58 @@ describe("the macOS backend's watch for the person", () => {
     run.tick();
 
     assert.deepEqual(run.channel.calls.map(c => c.method), ["startWatch", "stopWatch"]);
+  });
+
+  for (const [name, failure] of [
+    ["is still starting", new MacScriptStartingException("stopWatch", new MacStartupProgress(1000, "framework imports", [1000], true))],
+    ["ended", new MacScriptTimedOutException("stopWatch", 10_000, new MacScriptProgress(20_000, 19_000, 10_000))]
+  ] as const)
+    it(`counts the watch as stopped when the input process ${name}, since the watch ended with the process that ran it`, async t => {
+      const run = new WatchRun(t);
+      run.channel.answers.setBy("stopWatch", () => {
+        throw failure;
+      });
+
+      await run.backend.physicalInput.startAsync(HangGuard.signal());
+      await run.backend.physicalInput.stopAsync();
+      await run.backend.physicalInput.startAsync(HangGuard.signal());
+
+      assert.deepEqual(run.channel.calls.map(c => c.method), ["startWatch", "stopWatch", "startWatch"]);
+    });
+
+  it("fails the stop when the input process answers it with an error, since the watch may still run", async t => {
+    const run = new WatchRun(t);
+    run.channel.failures.add("stopWatch");
+
+    await run.backend.physicalInput.startAsync(HangGuard.signal());
+
+    await assert.rejects(run.backend.physicalInput.stopAsync(), MacScriptFailedException);
+  });
+
+  it("waits no more than 5 seconds for an input process that starts to poll it or to stop the watch", async t => {
+    const run = new WatchRun(t);
+    t.mock.timers.reset();
+    t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+    const signals: AbortSignal[] = [];
+    const answer = run.channel.callAsync.bind(run.channel);
+    t.mock.method(run.channel, "callAsync", async (method: string, parameters: object, signal: AbortSignal): Promise<unknown> => {
+      if (method === "startWatch")
+        return await answer(method, parameters, signal);
+      signals.push(signal);
+      await once(signal, "abort");
+
+      throw new MacScriptStartingException(method, new MacStartupProgress(1000, "framework imports", [1000], true));
+    });
+
+    await run.backend.physicalInput.startAsync(HangGuard.signal());
+    run.tick();
+    const stopping = run.backend.physicalInput.stopAsync();
+    t.mock.timers.tick(WAIT_MS - 1);
+    assert.deepEqual(signals.map(s => s.aborted), [false, false]);
+    t.mock.timers.tick(1);
+    await stopping;
+
+    assert.deepEqual([run.beats, run.written], [[], []]);
   });
 
   it("marks each input sent while the watch runs as watched, so the process refuses it once a restart has lost the watch, and none before or after", async t => {

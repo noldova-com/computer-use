@@ -471,7 +471,76 @@ export declare class MacScriptProgress {
 }
 
 /**
- * Thrown when the macOS input process didn't answer a call in time, so it was ended.
+ * How far the macOS input process had got with its start.
+ *
+ * @example
+ * ```ts
+ * import { MacStartupProgress } from "@noldova/computer-use.runtime/macos";
+ *
+ * const loading = new MacStartupProgress(9_000, "framework imports", [100, 200, 8_800], true);
+ * console.log(loading.step, loading.durations.at(-1));
+ * ```
+ */
+export declare class MacStartupProgress extends MacScriptProgress {
+  /**
+   * How long each step of the start took so far, in milliseconds, the step it was at last.
+   */
+  public readonly durations: readonly number[];
+
+  /**
+   * Whether the process was still running, or null when none had been reported yet.
+   */
+  public readonly running: boolean | null;
+
+  /**
+   * The step the start was at, such as `"framework imports"`.
+   */
+  public readonly step: string;
+
+  /**
+   * Creates the progress.
+   *
+   * @param startedMs How long ago the process started, in milliseconds, or null when it hadn't.
+   * @param step The step the start was at.
+   * @param durations How long each step took so far, in milliseconds, the step it was at last.
+   * @param running Whether the process was still running, or null when none had been reported yet.
+   */
+  public constructor(startedMs: number | null, step: string, durations: readonly number[], running: boolean | null);
+}
+
+/**
+ * Thrown when a call's signal ended its wait for the macOS input process to start, so the call was never sent.
+ *
+ * @example
+ * ```ts
+ * import { MacScriptStartingException, MacStartupProgress } from "@noldova/computer-use.runtime/macos";
+ *
+ * const failure = new MacScriptStartingException("listApps", new MacStartupProgress(9_000, "framework imports", [100, 200, 8_800], true));
+ * console.log(failure.method, failure.progress.step);
+ * ```
+ */
+export declare class MacScriptStartingException extends MacDesktopException {
+  /**
+   * The method that wasn't sent.
+   */
+  public readonly method: string;
+
+  /**
+   * How far the process had got with its start.
+   */
+  public readonly progress: MacStartupProgress;
+
+  /**
+   * Creates the exception, with its message from the facts.
+   *
+   * @param method The method that wasn't sent.
+   * @param progress How far the process had got with its start.
+   */
+  public constructor(method: string, progress: MacStartupProgress);
+}
+
+/**
+ * Thrown when the macOS input process didn't answer a call in time, or stopped at one step of its start, so it was ended.
  *
  * @example
  * ```ts
@@ -658,7 +727,7 @@ export declare class MacScriptLineUnreadableException extends MacScriptEndedExce
  * export async function checkGrantsAsync(context: IRuntimePartContext): Promise<unknown> {
  *   const channel: IMacScriptChannel = new MacScriptProcess(context, "/usr/bin/osascript", ["-l", "JavaScript", MacBackend.scriptFile], 10_000);
  *   try {
- *     return await channel.callAsync("checkGrants", {});
+ *     return await channel.callAsync("checkGrants", {}, AbortSignal.timeout(10_000));
  *   }
  *   finally {
  *     await channel.closeAsync();
@@ -677,11 +746,13 @@ export interface IMacScriptChannel {
    *
    * @param method The method's name, such as `"listDisplays"` or `"click"`.
    * @param parameters The method's parameters, which go as JSON.
+   * @param signal Ends the call's wait for the process to start, so the call is never sent; a call already sent goes on to its answer.
    * @returns The method's answer, parsed from JSON.
+   * @throws {MacScriptStartingException} Rejects when the signal ends the wait for the process to start.
    * @throws {MacScriptFailedException} Rejects when the process reports an error for the call.
    * @throws {MacScriptEndedException} Rejects when the process fails before it answers.
    */
-  callAsync(method: string, parameters: object): Promise<unknown>;
+  callAsync(method: string, parameters: object, signal: AbortSignal): Promise<unknown>;
 
   /**
    * Ends the process, failing every call still waiting; the next call starts a new one.
@@ -733,18 +804,19 @@ export interface IMacSignatureReader {
  *
  * export async function listDisplaysAsync(context: IRuntimePartContext): Promise<unknown> {
  *   const channel = new MacScriptProcess(context, "/usr/bin/osascript", ["-l", "JavaScript", MacBackend.scriptFile], 10_000);
- *   return await channel.callAsync("listDisplays", {});
+ *   return await channel.callAsync("listDisplays", {}, AbortSignal.timeout(10_000));
  * }
  * ```
  */
 export declare class MacScriptProcess implements IMacScriptChannel {
   /**
-   * Builds the channel. The process starts on warmup or the first call. Each startup phase has 15 seconds to advance. Calls wait for readiness before they are sent.
+   * Builds the channel. The process starts on warmup or the first call. Calls wait for readiness before they are sent, as long as their signals let them.
+   * When a call's deadline passes, the process is ended if its current startup step has lasted at least `timeoutMs`.
    *
    * @param starter Starts the process, as the runtime part's context does.
    * @param program The program to start, such as `/usr/bin/osascript`.
    * @param parameters The program's parameters, the script's path among them.
-   * @param timeoutMs How long a call may wait for its answer once the process is ready.
+   * @param timeoutMs How long a call may wait for its answer once the process is ready, and how long a startup step always gets.
    */
   public constructor(starter: IProgramStarter, program: string, parameters: readonly string[], timeoutMs: number);
 
@@ -756,7 +828,7 @@ export declare class MacScriptProcess implements IMacScriptChannel {
   /**
    * {@inheritDoc IMacScriptChannel.callAsync}
    */
-  public callAsync(method: string, parameters: object): Promise<unknown>;
+  public callAsync(method: string, parameters: object, signal: AbortSignal): Promise<unknown>;
 
   /**
    * {@inheritDoc IMacScriptChannel.closeAsync}

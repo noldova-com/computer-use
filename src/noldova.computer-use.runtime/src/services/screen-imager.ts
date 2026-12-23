@@ -150,7 +150,7 @@ export class ScreenImager {
       return await run();
     } catch (error) {
       if (signal.aborted)
-        throw CallFailures.ofAbort(signal, false);
+        throw CallFailures.ofAbort(signal, false, error);
       if (error instanceof RefusalException)
         throw CallFailures.ofRefusal(error, false);
       if (!BackendFailures.isBackendFailure(error))
