@@ -75,7 +75,7 @@ export class ForegroundInput {
       stack = await this.windows.listStackAsync(context.signal);
     } catch (error) {
       if (context.signal.aborted)
-        throw CallFailures.ofAbort(context.signal, false);
+        throw CallFailures.ofAbort(context.signal, false, error);
       if (!BackendFailures.isBackendFailure(error))
         throw error;
 
@@ -164,7 +164,7 @@ export class ForegroundInput {
       window = await this.windows.getForegroundWindowAsync(context.signal);
     } catch (error) {
       if (context.signal.aborted)
-        throw CallFailures.ofAbort(context.signal, false);
+        throw CallFailures.ofAbort(context.signal, false, error);
       if (!BackendFailures.isBackendFailure(error))
         throw error;
 

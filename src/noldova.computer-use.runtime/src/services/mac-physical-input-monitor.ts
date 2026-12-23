@@ -45,7 +45,7 @@ export class MacPhysicalInputMonitor implements IPhysicalInputMonitor {
 
     this.run += 1;
     const run = this.run;
-    await this.api.startWatchAsync();
+    await this.api.startWatchAsync(signal);
     this.timer = setInterval(() => this.poll(run), this.heartbeatIntervalMs).unref();
   }
 

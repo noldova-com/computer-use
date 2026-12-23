@@ -20,6 +20,7 @@ export { MacScriptInputFailedException } from "../../exceptions/mac-script-input
 export { MacScriptLineUnreadableException } from "../../exceptions/mac-script-line-unreadable.exception.ts";
 export { MacScriptOutputFailedException } from "../../exceptions/mac-script-output-failed.exception.ts";
 export { MacScriptStartFailedException } from "../../exceptions/mac-script-start-failed.exception.ts";
+export { MacScriptStartingException } from "../../exceptions/mac-script-starting.exception.ts";
 export { MacScriptTimedOutException } from "../../exceptions/mac-script-timed-out.exception.ts";
 export { MacStopFolderFailedException } from "../../exceptions/mac-stop-folder-failed.exception.ts";
 export { PngChecksumException } from "../../exceptions/png-checksum.exception.ts";
@@ -34,6 +35,7 @@ export type { IMacScreenCapturer } from "../../interfaces/i-mac-screen-capturer.
 export type { IMacScriptChannel } from "../../interfaces/i-mac-script-channel.ts";
 export type { IMacSignatureReader } from "../../interfaces/i-mac-signature-reader.ts";
 export { MacScriptProgress } from "../../models/mac-script-progress.ts";
+export { MacStartupProgress } from "../../models/mac-startup-progress.ts";
 export { MacBackend } from "../../services/mac-backend.ts";
 export { MacCodeSignProgram } from "../../services/mac-code-sign-program.ts";
 export { MacScreenCaptureProgram } from "../../services/mac-screen-capture-program.ts";

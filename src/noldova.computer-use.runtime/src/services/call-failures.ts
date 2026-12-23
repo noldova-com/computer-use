@@ -9,6 +9,7 @@
 import { ExceptionOptions } from "@noldova/context.exceptions";
 import { ToolFailure, ToolFailureCode, ToolFailureException } from "@noldova/desktop.runtime";
 
+import { MacScriptStartingException } from "../exceptions/mac-script-starting.exception.ts";
 import type { RefusalException } from "../exceptions/refusal.exception.ts";
 import { AbortReasonKind } from "../models/abort-reason-kind.ts";
 import { RefusalReason } from "../models/backend/refusal-reason.ts";
@@ -34,10 +35,13 @@ export class CallFailures {
     return new ToolFailureException(new ToolFailure(code, message, moduleCode), new ExceptionOptions(cause));
   }
 
-  public static ofAbort(signal: AbortSignal, isInputSent: boolean): ToolFailureException {
+  public static ofAbort(signal: AbortSignal, isInputSent: boolean, cause: unknown = null): ToolFailureException {
     const kind = AbortReasonKind.of(signal);
     if (isInputSent)
       return CallFailures.of(ToolFailureCode.OutcomeUncertain, Resources.formatEndedAfterInput(kind.reason));
+
+    if (kind === AbortReasonKind.DeadlineReached && cause instanceof MacScriptStartingException)
+      return CallFailures.causedBy(cause, kind.code, Resources.formatDeadlineWhileStarting(cause.progress.step));
 
     return CallFailures.of(kind.code, kind.message);
   }
@@ -49,7 +53,7 @@ export class CallFailures {
 
   public static ofBackendFailure(signal: AbortSignal, isInputSent: boolean, cause: unknown): ToolFailureException {
     if (signal.aborted)
-      return CallFailures.ofAbort(signal, isInputSent);
+      return CallFailures.ofAbort(signal, isInputSent, cause);
 
     return CallFailures.causedBy(cause, ToolFailureCode.OutcomeUncertain, Resources.backendFailedDuringInput);
   }

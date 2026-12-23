@@ -49,7 +49,7 @@ export class ListDisplaysTool implements IComputerTool {
       return await this.backend.listDisplaysAsync(context.signal);
     } catch (error) {
       if (context.signal.aborted)
-        throw CallFailures.ofAbort(context.signal, false);
+        throw CallFailures.ofAbort(context.signal, false, error);
       if (!BackendFailures.isBackendFailure(error))
         throw error;
 

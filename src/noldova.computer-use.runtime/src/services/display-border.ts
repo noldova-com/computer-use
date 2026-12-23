@@ -12,6 +12,7 @@ import type { IBorderBackend } from "../interfaces/backend/i-border-backend.ts";
 import type { IDisplayBackend } from "../interfaces/i-display-backend.ts";
 import { BorderFrame } from "../models/backend/border-frame.ts";
 import { Resources } from "../resources.ts";
+import { ProgramDeadline } from "./program-deadline.ts";
 
 export class DisplayBorder {
   private readonly backend: IBorderBackend;
@@ -87,9 +88,11 @@ export class DisplayBorder {
     }
 
     this.startCheck();
-    const frames = (await this.displays.listDisplaysAsync(this.lifetime.signal)).map(t => BorderFrame.of(t, this.backend.unitsPerPixel(t)));
-    this.isShown = true;
-    await this.backend.showAsync(frames, this.color, this.lifetime.signal);
+    await this.runWithDeadlineAsync(async signal => {
+      const frames = (await this.displays.listDisplaysAsync(signal)).map(t => BorderFrame.of(t, this.backend.unitsPerPixel(t)));
+      this.isShown = true;
+      await this.backend.showAsync(frames, this.color, signal);
+    });
   }
 
   private async hideAsync(): Promise<void> {
@@ -97,9 +100,18 @@ export class DisplayBorder {
       this.hidesLeft -= 1;
     if (!this.isEnding || this.hidesLeft > 0)
       this.startCheck();
-    await this.backend.hideAsync(this.lifetime.signal);
+    await this.runWithDeadlineAsync(async t => await this.backend.hideAsync(t));
     this.isShown = false;
     this.endCheck();
+  }
+
+  private async runWithDeadlineAsync(run: (signal: AbortSignal) => Promise<void>): Promise<void> {
+    const deadline = new ProgramDeadline(this.lifetime.signal, Resources.borderCallMs);
+    try {
+      await run(deadline.signal);
+    } finally {
+      deadline.end();
+    }
   }
 
   private startCheck(): void {

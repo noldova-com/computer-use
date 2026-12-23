@@ -138,7 +138,7 @@ const MALFORMED_REQUESTS: readonly MalformedRequest[] = [
 
 async function failureOfAsync(input: MacScriptProcess, method: string, parameters: JsonObject): Promise<unknown> {
   try {
-    return { answered: await input.callAsync(method, parameters) };
+    return { answered: await input.callAsync(method, parameters, AbortSignal.timeout(TIMEOUT_MS)) };
   } catch (error) {
     return error;
   }
@@ -336,7 +336,7 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
 
   before(async () => {
     const probe = new MacScriptProcess(starter, "/usr/bin/osascript", ["-l", "JavaScript", MacBackend.scriptFile], TIMEOUT_MS);
-    const missing = readGrants(await probe.callAsync("checkGrants", {}));
+    const missing = readGrants(await probe.callAsync("checkGrants", {}, AbortSignal.timeout(TIMEOUT_MS)));
     await probe.closeAsync();
     assert.deepEqual(missing, [], `The process that started the tests lacks ${missing.join(" and ")}; the grants go to the process macOS holds responsible for it.`);
 
@@ -712,7 +712,7 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
     let recorder: MacPointerRecorder | null = null;
     try {
       recorder = await MacPointerRecorder.startAsync(from, RECORD_MS, TIMEOUT_MS, stopPath);
-      outcome = await input.callAsync("drag", { target, fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, steps: GlideRecording.slowSteps(from, to), button: "Left", modifiers: [], stopPath });
+      outcome = await input.callAsync("drag", { target, fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, steps: GlideRecording.slowSteps(from, to), button: "Left", modifiers: [], stopPath }, AbortSignal.timeout(TIMEOUT_MS));
       await recorder.samplesAsync();
     } finally {
       await recorder?.endAsync();
@@ -742,7 +742,7 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
     let held = "";
     try {
       await assert.rejects(
-        input.callAsync("drag", { target, fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, steps: GlideRecording.slowSteps(from, to), button: "Left", modifiers: ["Shift"], stopPath: path.join(folder, "stop") }),
+        input.callAsync("drag", { target, fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, steps: GlideRecording.slowSteps(from, to), button: "Left", modifiers: ["Shift"], stopPath: path.join(folder, "stop") }, AbortSignal.timeout(TIMEOUT_MS)),
         (error: unknown) => error instanceof MacScriptFailedException && /step check failed/u.test(error.message)
       );
       held = readButtonAndShift();
@@ -793,8 +793,8 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
     const target = { windowId: front.target.windowId, processId: front.target.processId, bundleId: front.target.app.id };
     const drag = { target, fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, steps: [{ x: to.x, y: to.y, atMs: 0 }], button: "Left", modifiers: [] };
     try {
-      assert.deepEqual(await input.callAsync("drag", { ...drag, stopPath }), { status: "stopped", inputSent: false });
-      await assert.rejects(input.callAsync("drag", { ...drag, stopPath: "" }), /stop file isn't a path/);
+      assert.deepEqual(await input.callAsync("drag", { ...drag, stopPath }, AbortSignal.timeout(TIMEOUT_MS)), { status: "stopped", inputSent: false });
+      await assert.rejects(input.callAsync("drag", { ...drag, stopPath: "" }, AbortSignal.timeout(TIMEOUT_MS)), /stop file isn't a path/);
     } finally {
       await input.closeAsync();
       fs.rmSync(folder, { recursive: true, force: true });
@@ -890,9 +890,9 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
     await MacTestWindow.warpAsync(from, TIMEOUT_MS);
     try {
       hand = await MacHand.startCountedAsync(handTo, TIMEOUT_MS);
-      await input.callAsync("startWatch", {});
+      await input.callAsync("startWatch", {}, AbortSignal.timeout(TIMEOUT_MS));
       await handMovedAsync(hand);
-      const outcome = await input.callAsync("glidePointer", { target, points: [{ x: to.x, y: to.y }], steps });
+      const outcome = await input.callAsync("glidePointer", { target, points: [{ x: to.x, y: to.y }], steps }, AbortSignal.timeout(TIMEOUT_MS));
 
       return { outcome, pointer: await backend.input.readPointerAsync(AbortSignal.timeout(TIMEOUT_MS)) };
     } finally {
@@ -1049,19 +1049,19 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
     const input = new MacScriptProcess(starter, "/usr/bin/osascript", ["-l", "JavaScript", MacBackend.scriptFile], TIMEOUT_MS);
     const target = { windowId: front.target.windowId, processId: front.target.processId, bundleId: front.target.app.id };
     try {
-      let slice = ReadSlice.read(await input.callAsync("readControls", { target, underHandle: null, timeoutMs: TIMEOUT_MS }));
+      let slice = ReadSlice.read(await input.callAsync("readControls", { target, underHandle: null, timeoutMs: TIMEOUT_MS }, AbortSignal.timeout(TIMEOUT_MS)));
       const rows = [...slice.controls];
       while (!slice.isDone) {
-        slice = ReadSlice.read(await input.callAsync("continueControls", { read: slice.read }));
+        slice = ReadSlice.read(await input.callAsync("continueControls", { read: slice.read }, AbortSignal.timeout(TIMEOUT_MS)));
         rows.push(...slice.controls);
       }
       const save = rows.find(u => u.role === "AXButton" && u.name === "Save");
       assert.ok(save !== undefined, `The read lists no Save button among ${rows.map(u => `${u.role} "${u.name}"`).join("; ")}.`);
 
-      const ended = ReadSlice.read(await input.callAsync("readControls", { target, underHandle: null, timeoutMs: 1 }));
+      const ended = ReadSlice.read(await input.callAsync("readControls", { target, underHandle: null, timeoutMs: 1 }, AbortSignal.timeout(TIMEOUT_MS)));
 
       assert.deepEqual([ended.controls.length, ended.isTimedOut, ended.isDone], [0, true, true]);
-      assert.notEqual(await input.callAsync("findControl", { handle: save.handle }), null);
+      assert.notEqual(await input.callAsync("findControl", { handle: save.handle }, AbortSignal.timeout(TIMEOUT_MS)), null);
     } finally {
       await input.closeAsync();
     }
@@ -1227,8 +1227,8 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
     const refused = { status: "refused", reason: "PhysicalInput", inputSent: false };
     const reporting = new MacScriptProcess(starter, "/usr/bin/osascript", ["-l", "JavaScript", MacBackend.scriptFile, PERSON_INPUT_BEFORE_SEND], TIMEOUT_MS);
     try {
-      assert.deepEqual(await reporting.callAsync("typeText", { target, text: "a" }), refused);
-      assert.deepEqual(await reporting.callAsync("pressKey", { target, key: "Tab", modifiers: [] }), refused);
+      assert.deepEqual(await reporting.callAsync("typeText", { target, text: "a" }, AbortSignal.timeout(TIMEOUT_MS)), refused);
+      assert.deepEqual(await reporting.callAsync("pressKey", { target, key: "Tab", modifiers: [] }, AbortSignal.timeout(TIMEOUT_MS)), refused);
     } finally {
       await reporting.closeAsync();
     }
@@ -1237,7 +1237,7 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
     await focusTextFieldAsync();
     const ordinary = new MacScriptProcess(starter, "/usr/bin/osascript", ["-l", "JavaScript", MacBackend.scriptFile], TIMEOUT_MS);
     try {
-      assert.deepEqual(await ordinary.callAsync("typeText", { target, text: "a" }), { status: "done" });
+      assert.deepEqual(await ordinary.callAsync("typeText", { target, text: "a" }, AbortSignal.timeout(TIMEOUT_MS)), { status: "done" });
     } finally {
       await ordinary.closeAsync();
     }
@@ -1311,10 +1311,10 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
     const input = new MacScriptProcess(starter, "/usr/bin/osascript", ["-l", "JavaScript", MacBackend.scriptFile], TIMEOUT_MS);
 
     try {
-      await input.callAsync("startWatch", {});
-      const watched = await input.callAsync("pollWatch", {});
+      await input.callAsync("startWatch", {}, AbortSignal.timeout(TIMEOUT_MS));
+      const watched = await input.callAsync("pollWatch", {}, AbortSignal.timeout(TIMEOUT_MS));
       await input.closeAsync();
-      const restarted = await input.callAsync("pollWatch", {});
+      const restarted = await input.callAsync("pollWatch", {}, AbortSignal.timeout(TIMEOUT_MS));
 
       assert.deepEqual([watched, restarted], [{ hasMoved: false }, { hasMoved: true }]);
     } finally {
@@ -1329,9 +1329,9 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
     const input = new MacScriptProcess(starter, "/usr/bin/osascript", ["-l", "JavaScript", MacBackend.scriptFile], TIMEOUT_MS);
 
     try {
-      await input.callAsync("startWatch", {});
+      await input.callAsync("startWatch", {}, AbortSignal.timeout(TIMEOUT_MS));
       await input.closeAsync();
-      const outcome = await input.callAsync("pressKey", { target, key: "Tab", modifiers: [], watched: true });
+      const outcome = await input.callAsync("pressKey", { target, key: "Tab", modifiers: [], watched: true }, AbortSignal.timeout(TIMEOUT_MS));
 
       assert.deepEqual(outcome, { status: "refused", reason: "PhysicalInput", inputSent: false });
     } finally {

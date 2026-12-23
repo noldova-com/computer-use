@@ -11,10 +11,12 @@ import { MacScriptProgress } from "./mac-script-progress.ts";
 export class MacStartupProgress extends MacScriptProgress {
   public readonly durations: readonly number[];
   public readonly running: boolean | null;
+  public readonly step: string;
 
-  public constructor(startedMs: number | null, durations: readonly number[], running: boolean | null) {
+  public constructor(startedMs: number | null, step: string, durations: readonly number[], running: boolean | null) {
     super(startedMs, null, null);
     this.durations = durations;
     this.running = running;
+    this.step = step;
   }
 }

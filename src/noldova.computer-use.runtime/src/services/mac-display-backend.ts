@@ -20,6 +20,6 @@ export class MacDisplayBackend implements IDisplayBackend {
   public async listDisplaysAsync(signal: AbortSignal): Promise<readonly Display[]> {
     signal.throwIfAborted();
 
-    return (await this.api.listDisplaysAsync()).map(t => new Display(t.id, t.x, t.y, t.width, t.height, t.scaleFactor, t.isPrimary));
+    return (await this.api.listDisplaysAsync(signal)).map(t => new Display(t.id, t.x, t.y, t.width, t.height, t.scaleFactor, t.isPrimary));
   }
 }

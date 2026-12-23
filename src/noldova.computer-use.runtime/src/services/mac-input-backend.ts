@@ -76,20 +76,20 @@ export class MacInputBackend implements IInputBackend {
 
   public async readPointerAsync(signal: AbortSignal): Promise<DesktopPoint> {
     signal.throwIfAborted();
-    const pointer = await this.api.readPointerAsync();
+    const pointer = await this.api.readPointerAsync(signal);
     return BackendAnswers.read(Resources.macScriptMethods.readPointer, pointer, () => new DesktopPoint(Math.round(pointer.x), Math.round(pointer.y)));
   }
 
   public async movePointerAsync(target: InputTarget, to: DesktopPoint, signal: AbortSignal): Promise<void> {
     await this.glidePointerAsync(target, to, [to], signal);
     signal.throwIfAborted();
-    MacInputBackend.settle(await this.api.movePointerAsync(MacInputBackend.toTarget(target), to.x, to.y));
+    MacInputBackend.settle(await this.api.movePointerAsync(MacInputBackend.toTarget(target), to.x, to.y, signal));
   }
 
   public async clickAsync(target: InputTarget, at: DesktopPoint, button: PointerButton, count: ClickCount, modifiers: readonly ModifierKey[], signal: AbortSignal): Promise<void> {
     await this.glidePointerAsync(target, at, [at], signal);
     signal.throwIfAborted();
-    MacInputBackend.settle(await this.api.clickAsync(MacInputBackend.toTarget(target), at.x, at.y, button.value, count.count, modifiers.map(t => t.value)));
+    MacInputBackend.settle(await this.api.clickAsync(MacInputBackend.toTarget(target), at.x, at.y, button.value, count.count, modifiers.map(t => t.value), signal));
   }
 
   public async dragAsync(target: InputTarget, from: DesktopPoint, to: DesktopPoint, button: PointerButton, modifiers: readonly ModifierKey[], signal: AbortSignal): Promise<void> {
@@ -108,7 +108,7 @@ export class MacInputBackend implements IInputBackend {
     this.drags.add(drag);
     let outcome: IMacOutcomeJson;
     try {
-      outcome = await this.api.dragAsync(MacInputBackend.toTarget(target), from.x, from.y, to.x, to.y, steps, button.value, modifiers.map(t => t.value), stopPath);
+      outcome = await this.api.dragAsync(MacInputBackend.toTarget(target), from.x, from.y, to.x, to.y, steps, button.value, modifiers.map(t => t.value), stopPath, signal);
     } catch (error) {
       if (error instanceof MacScriptEndedException && !(error instanceof MacScriptClosedException))
         await this.api.releaseAsync(button.value, modifiers.map(t => t.value)).catch((released: unknown) => this.log.write(Resources.formatDragReleaseFailed(String(released))));
@@ -143,7 +143,7 @@ export class MacInputBackend implements IInputBackend {
   public async scrollAsync(target: InputTarget, at: DesktopPoint, amount: ScrollAmount, modifiers: readonly ModifierKey[], signal: AbortSignal): Promise<void> {
     await this.glidePointerAsync(target, at, [at], signal);
     signal.throwIfAborted();
-    MacInputBackend.settle(await this.api.scrollAsync(MacInputBackend.toTarget(target), at.x, at.y, amount.x, amount.y, modifiers.map(t => t.value)));
+    MacInputBackend.settle(await this.api.scrollAsync(MacInputBackend.toTarget(target), at.x, at.y, amount.x, amount.y, modifiers.map(t => t.value), signal));
   }
 
   public async typeTextAsync(target: InputTarget, chunk: string, signal: AbortSignal): Promise<void> {
@@ -151,12 +151,12 @@ export class MacInputBackend implements IInputBackend {
       throw new ArgumentOutOfRangeException(Resources.chunkParameterName, chunk.length, Resources.formatInvalidTextChunk(chunk.length, this.maxTextChunkLength));
 
     signal.throwIfAborted();
-    MacInputBackend.settle(await this.api.typeTextAsync(MacInputBackend.toTarget(target), chunk));
+    MacInputBackend.settle(await this.api.typeTextAsync(MacInputBackend.toTarget(target), chunk, signal));
   }
 
   public async pressKeyAsync(target: InputTarget, key: KeyName, modifiers: readonly ModifierKey[], signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
-    MacInputBackend.settle(await this.api.pressKeyAsync(MacInputBackend.toTarget(target), key.value, modifiers.map(t => t.value)));
+    MacInputBackend.settle(await this.api.pressKeyAsync(MacInputBackend.toTarget(target), key.value, modifiers.map(t => t.value), signal));
   }
 
   public isSystemCombination(key: KeyName, modifiers: readonly ModifierKey[]): boolean {
@@ -178,7 +178,7 @@ export class MacInputBackend implements IInputBackend {
       return;
 
     signal.throwIfAborted();
-    const outcome = await this.api.glidePointerAsync(MacInputBackend.toTarget(target), MacInputBackend.toSteps(path), points.map(t => ({ x: t.x, y: t.y })));
+    const outcome = await this.api.glidePointerAsync(MacInputBackend.toTarget(target), MacInputBackend.toSteps(path), points.map(t => ({ x: t.x, y: t.y })), signal);
     MacInputBackend.settle(outcome);
   }
 
