@@ -632,7 +632,7 @@ The published registry differs from what section 4 asked for in ways the module 
      The parent holds calls until readiness, each as long as its own signal lets it.
      A call that is stopped or cancelled, or whose deadline passes, leaves alone and is never sent, and the others wait on.
      When a deadline passes, the failure names the step the start is at.
-     When the start was at that one step for the call's whole wait, and for at least 10 seconds, it counts as hung: the process is ended, the log and the waiting calls say its step, the elapsed times and whether it was still running, and the next call starts a new process.
+     When the start has then been at that step for at least 10 seconds, whichever step the call began at, it counts as hung: the process is ended, the log and the waiting calls say its step, the elapsed times and whether it was still running, and the next call starts a new process.
      A process that ends during its start fails the waiting calls at once with its exit code and its last error line; when something else holds its output open, they fail a second later.
      Calls that belong to no tool call have waits of their own: 5 seconds to poll or stop the watch, 10 for the border and 60 to release a drag's button, and the end of such a wait never ends the process.
      Waiting calls get their full 10 seconds from readiness. Later calls get 10 seconds from submission. A call that isn't answered in time ends the process and fails all pending calls without replaying any of them. A later call starts a new process.

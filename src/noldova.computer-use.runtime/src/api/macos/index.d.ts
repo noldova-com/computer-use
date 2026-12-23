@@ -811,7 +811,7 @@ export interface IMacSignatureReader {
 export declare class MacScriptProcess implements IMacScriptChannel {
   /**
    * Builds the channel. The process starts on warmup or the first call. Calls wait for readiness before they are sent, as long as their signals let them.
-   * A process that stays at one startup step for the whole wait of a call whose deadline passes, and for at least `timeoutMs`, is ended.
+   * When a call's deadline passes, the process is ended if its current startup step has lasted at least `timeoutMs`.
    *
    * @param starter Starts the process, as the runtime part's context does.
    * @param program The program to start, such as `/usr/bin/osascript`.

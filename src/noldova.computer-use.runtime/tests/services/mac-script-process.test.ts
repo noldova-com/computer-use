@@ -322,7 +322,7 @@ describe("MacScriptProcess, on the test's clock", () => {
     const echo = channel.callAsync("echo", {}, deadline.signal);
     const waiting = channel.callAsync("hang", {}, MacScriptFixture.openSignal());
     const facts = "Its step was process launch. No process was reported. Timings: process launch 30000 ms.";
-    const ended = MacScriptFixture.assertEndedAsync(waiting, MacScriptTimedOutException, `The macOS input process stayed at one step of its start for the whole 30000 ms that hang waited, so it was ended. ${facts}`);
+    const ended = MacScriptFixture.assertEndedAsync(waiting, MacScriptTimedOutException, `The macOS input process stopped at one step of its start while hang waited 30000 ms, so it was ended. ${facts}`);
 
     mock.timers.tick(DEADLINE_MS);
     deadline.abort(ToolAbortReason.DeadlineReached);
@@ -381,15 +381,41 @@ describe("MacScriptProcess, on the test's clock", () => {
     during.abort(ToolAbortReason.DeadlineReached);
     await assert.rejects(short, MacScriptStartingException);
     await assert.rejects(young, MacScriptStartingException);
-    mock.timers.tick(LONG_STEP_MS);
+    program.errors.emit("data", "mac-start:frameworks\n");
+    mock.timers.tick(TIMEOUT_MS - 1);
     late.abort(ToolAbortReason.DeadlineReached);
-    await assert.rejects(long, (error: unknown) => error instanceof MacScriptStartingException && error.progress.step === "framework imports");
+    await assert.rejects(long, (error: unknown) => error instanceof MacScriptStartingException && error.progress.step === "AppKit initialization");
     assert.deepEqual([program.hasExited, starter.written], [false, []]);
 
     program.output.emit("data", "{\"ready\":true}\n{\"id\":3,\"result\":3}\n");
     assert.equal(await other, 3);
     assert.equal(starter.requests.length, 1);
     await channel.closeAsync();
+  });
+
+  it("ends a start that stops at a later step when the deadline of the call that started the process passes, and starts a new process at the next call", async () => {
+    const starter = new MacScriptFixture();
+    const channel = new MacScriptProcess(starter, process.execPath, ["-e", "process.stdin.resume()"], TIMEOUT_MS);
+    const deadline = new AbortController();
+    const call = channel.callAsync("listApps", {}, deadline.signal);
+    const waiting = channel.callAsync("listDisplays", {}, MacScriptFixture.openSignal());
+    const ended = MacScriptFixture.assertEndedAsync(waiting, MacScriptTimedOutException, "The macOS input process stopped at one step of its start while listDisplays waited 30000 ms, so it was ended. "
+      + "Its step was framework imports. The process was still running. Timings: process launch 0 ms, macOS startup before script entry 730 ms, framework imports 29270 ms.");
+    const program = await starter.startedAsync();
+    mock.timers.tick(730);
+    program.errors.emit("data", "mac-start:entry\n");
+    mock.timers.tick(DEADLINE_MS - 730);
+
+    deadline.abort(ToolAbortReason.DeadlineReached);
+
+    await assert.rejects(call, MacScriptStartingException);
+    await ended;
+    await program.exited;
+    const next = channel.callAsync("listApps", {}, MacScriptFixture.openSignal());
+    const closed = assert.rejects(next, MacScriptClosedException);
+    await channel.closeAsync();
+    await closed;
+    assert.equal(starter.requests.length, 2);
   });
 
   it("leaves a call it has sent to its answer when the call is cancelled, and starts nothing for one cancelled before", async () => {
@@ -459,7 +485,7 @@ describe("MacScriptProcess, on the test's clock", () => {
         const call = channel.callAsync("listApps", {}, deadline.signal);
         const times = ["process launch 1000 ms", ...phases.slice(0, index).map(t => `${t} 2000 ms`), `${phase} 30000 ms`];
         const facts = `Its step was ${phase}. The process was still running. Timings: ${times.join(", ")}.`;
-        const message = `The macOS input process stayed at one step of its start for the whole 30000 ms that listApps waited, so it was ended. ${facts}`;
+        const message = `The macOS input process stopped at one step of its start while listApps waited 30000 ms, so it was ended. ${facts}`;
         const rejected = Promise.all([assert.rejects(call, closing ? MacScriptClosedException : MacScriptStartingException), assert.rejects(warm, closing ? MacScriptClosedException : MacScriptTimedOutException)]);
         mock.timers.tick(DEADLINE_MS);
         program.errors.emit("data", "other output\nmac-start:unknown\n");

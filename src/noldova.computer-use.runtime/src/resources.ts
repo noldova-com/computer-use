@@ -1013,7 +1013,7 @@ export class Resources {
 
   public static formatMacScriptTimedOut(method: string, timeoutMs: number, progress: MacScriptProgress): string {
     if (progress instanceof MacStartupProgress)
-      return `The macOS input process stayed at one step of its start for the whole ${timeoutMs} ms that ${method} waited, so it was ended. ${Resources.formatMacStartup(progress)}`;
+      return `The macOS input process stopped at one step of its start while ${method} waited ${timeoutMs} ms, so it was ended. ${Resources.formatMacStartup(progress)}`;
     if (progress.readyMs === null)
       return `The macOS input process wasn't ready within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;
     return `The macOS input process didn't answer ${method} within ${timeoutMs} ms, so it was ended. ${Resources.formatMacScriptProgress(method, progress)}`;

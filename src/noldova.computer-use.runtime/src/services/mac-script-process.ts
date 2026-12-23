@@ -67,7 +67,7 @@ export class MacScriptProcess implements IMacScriptChannel {
     const line = JSON.stringify({ id, method, parameters }).replace(Resources.nonAsciiPattern, MacScriptProcess.escape) + Resources.lineBreak;
 
     return await new Promise((resolve, reject) => {
-      const call = new MacPendingCall(id, line, method, Date.now(), this.phases.length, resolve, reject);
+      const call = new MacPendingCall(id, line, method, Date.now(), resolve, reject);
       this.pending.set(id, call);
       if (this.readyAt === null)
         call.leaving = addAbortListener(signal, () => this.leave(starting, call, signal));
@@ -88,8 +88,7 @@ export class MacScriptProcess implements IMacScriptChannel {
     const progress = this.startupProgressAt(now);
     this.pending.delete(call.id);
     call.reject(new MacScriptStartingException(call.method, progress));
-    const isStuck = call.requestedStep === this.phases.length && now - this.phaseAt >= this.timeoutMs;
-    if (signal.reason !== ToolAbortReason.DeadlineReached || !isStuck)
+    if (signal.reason !== ToolAbortReason.DeadlineReached || now - this.phaseAt < this.timeoutMs)
       return;
 
     this.starter.log.write(Resources.formatMacScriptTimedOut(call.method, now - call.requestedAt, progress));
