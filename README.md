@@ -68,6 +68,7 @@ Every pull request into `main` must pass every check below before it merges.
 | Build and test / All targets | Every target's job and every target's end-to-end job passed. |
 | Desktop end-to-end, Windows x64 | The in-app suite, `npm run test:e2e:desktop`, passed with the module switched on, on a GitHub-hosted Windows runner's desktop session. |
 | Desktop end-to-end, macOS arm64 | The same suite passed on a GitHub-hosted macOS arm64 runner, after the job granted the test app there. |
+| All targets | "Build and test / All targets" and both "Desktop end-to-end" jobs passed; it runs on every pull request, also after one of them failed or was cancelled. |
 
 `.github/workflows/build-and-test.yml` calls the organization's shared `build-and-test.yml`, pinned to a release's commit with the release named beside it, with `publishes: true` and its end-to-end inputs, as the `.github` repository's README describes it.
 It grants `packages: read`, though no package comes from GitHub Packages, since the shared workflow's jobs ask for it and a called job can't get more than its caller grants; the flake proof and the relock grant it for the same reason.

@@ -109,3 +109,23 @@ jobs:
           path: _build/e2e
           if-no-files-found: ignore
           retention-days: 14
+
+  all-targets:
+    name: All targets
+    needs: [build-and-test, desktop-end-to-end]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the shared build and test and the desktop end-to-end jobs to pass
+        env:
+          RESULT: ${{ needs.build-and-test.result }}
+          DESKTOP_RESULT: ${{ needs.desktop-end-to-end.result }}
+        run: |
+          echo "The shared build and test's result: $RESULT; the desktop end-to-end jobs' result: $DESKTOP_RESULT"
+          if [ "$RESULT" = cancelled ] || [ "$DESKTOP_RESULT" = cancelled ]; then
+            echo "::error::A job was cancelled, not failed by a test: it ran out its time limit, or a newer push replaced the run."
+          fi
+          test "$RESULT" = success
+          test "$DESKTOP_RESULT" = success
