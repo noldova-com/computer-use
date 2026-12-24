@@ -4,6 +4,16 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.8
+
+- On a slow or busy Mac, a request to control an app no longer fails while the macOS input process starts: a call waits as long as the start goes on, up to its own deadline, so the approval card comes later instead of not at all (#258).
+  A start that stays at one step for at least 10 seconds when a call's deadline passes is ended, the failure names the step, and the next call starts a new process.
+  A process that ends during its start fails the waiting calls at once, with its exit code and its last error line.
+- On macOS, stopping the watch for the person's input counts as done when the process that ran it has ended, so one such failure no longer refuses all input until the module is switched off and on (#258).
+- `IMacScriptChannel.callAsync` takes the call's signal as its third parameter, and `MacScriptStartingException` and `MacStartupProgress` are new in the macOS entry (#258).
+- The packages take Noldova Desktop's `@noldova/desktop.*` at `>=0.0.71 <0.1.0`, up from `>=0.0.66`, and `module.json` names `>=0.0.71 <0.1.0` as its `noldovaDesktop` range (#251, #255, #260, #266).
+- The window package is built with the UI kit, `@noldova/ui.components.angular`, at 0.0.114, up from 0.0.104 (#245, #249, #257, #262, #264, #268).
+
 ## 0.0.7
 
 - On macOS, the input process gets 15 seconds for each startup phase. Only progress to a new phase resets the timer. If startup stalls, the error names the phase, reports earlier timings and says whether the process was still running. Closing the module waits for the process to stop (#235).
