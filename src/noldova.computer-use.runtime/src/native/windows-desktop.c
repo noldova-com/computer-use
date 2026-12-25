@@ -2377,24 +2377,28 @@ static BOOL read_description(const WCHAR *path, WCHAR *text, size_t capacity) {
   return read;
 }
 
-static BOOL is_windows_component(PCCERT_CHAIN_CONTEXT chain, PCCERT_CONTEXT certificate) {
-  CERT_CHAIN_POLICY_PARA policy;
-  CERT_CHAIN_POLICY_STATUS status;
+static BOOL has_usage(PCCERT_CONTEXT certificate, const char *identifier) {
   CERT_ENHKEY_USAGE *usage;
   DWORD size = 0;
   DWORD index;
-  BOOL is_component = FALSE;
-  if (chain == NULL || !CertGetEnhancedKeyUsage(certificate, CERT_FIND_EXT_ONLY_ENHKEY_USAGE_FLAG, NULL, &size) || size == 0)
+  BOOL is_found = FALSE;
+  if (!CertGetEnhancedKeyUsage(certificate, CERT_FIND_EXT_ONLY_ENHKEY_USAGE_FLAG, NULL, &size) || size == 0)
     return FALSE;
   usage = (CERT_ENHKEY_USAGE *)malloc(size);
   if (usage == NULL)
     return FALSE;
   if (CertGetEnhancedKeyUsage(certificate, CERT_FIND_EXT_ONLY_ENHKEY_USAGE_FLAG, usage, &size)) {
-    for (index = 0; !is_component && index < usage->cUsageIdentifier; index++)
-      is_component = strcmp(usage->rgpszUsageIdentifier[index], szOID_NT5_CRYPTO) == 0;
+    for (index = 0; !is_found && index < usage->cUsageIdentifier; index++)
+      is_found = strcmp(usage->rgpszUsageIdentifier[index], identifier) == 0;
   }
   free(usage);
-  if (!is_component)
+  return is_found;
+}
+
+static BOOL is_windows_component(PCCERT_CHAIN_CONTEXT chain, PCCERT_CONTEXT certificate) {
+  CERT_CHAIN_POLICY_PARA policy;
+  CERT_CHAIN_POLICY_STATUS status;
+  if (chain == NULL || !has_usage(certificate, szOID_NT5_CRYPTO))
     return FALSE;
   ZeroMemory(&policy, sizeof policy);
   policy.cbSize = sizeof policy;
@@ -2418,7 +2422,8 @@ static BOOL verify_signer(WINTRUST_DATA *trust, WCHAR *text, DWORD capacity, BOO
     provider = WTHelperProvDataFromStateData(trust->hWVTStateData);
     signer = provider != NULL ? WTHelperGetProvSignerFromChain(provider, 0, FALSE, 0) : NULL;
     certificate = signer != NULL ? WTHelperGetProvCertFromChain(signer, 0) : NULL;
-    read = certificate != NULL && CertGetNameStringW(certificate->pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, NULL, text, capacity) > 1;
+    read = certificate != NULL && (has_usage(certificate->pCert, szOID_NT5_CRYPTO) || !has_usage(certificate->pCert, szOID_WHQL_CRYPTO))
+      && CertGetNameStringW(certificate->pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, NULL, text, capacity) > 1;
     if (read && is_system != NULL)
       *is_system = is_windows_component(signer->pChainContext, certificate->pCert);
   }

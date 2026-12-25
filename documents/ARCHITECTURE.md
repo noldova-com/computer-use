@@ -493,6 +493,7 @@ It describes one app at a time, since on macOS the descriptions share the input 
   - A signature in the file gives its certificate's name.
   - A file without one, as most of Windows' own programs are, is looked up by its hash in the system's catalogs, which name the signer too.
   - A certificate made for Windows' own parts, whose chain Microsoft's root confirms, marks the app as the system's own.
+  - The certificate Microsoft signs hardware makers' drivers with gives no publisher, since it signs other publishers' programs and doesn't name them.
   - A program without a signature in a package the store installed gives "Microsoft Store".
   - A file that was changed after it was signed, or whose signer can't be read, gives no publisher.
 
