@@ -17,6 +17,7 @@ export class AppClassifier {
     ...Resources.terminalAppIds.map(t => [t, AppCategory.Terminal] as const),
     ...Resources.codeEditorAppIds.map(t => [t, AppCategory.CodeEditor] as const),
     ...Resources.fileManagerAppIds.map(t => [t, AppCategory.FileManager] as const),
+    ...Resources.inputHelperAppIds.map(t => [t, AppCategory.InputHelper] as const),
     ...Resources.systemPromptAppIds.map(t => [t, AppCategory.SystemPrompt] as const),
     ...Resources.systemSettingsAppIds.map(t => [t, AppCategory.SystemSettings] as const),
     ...Resources.credentialStoreAppIds.map(t => [t, AppCategory.CredentialStore] as const)

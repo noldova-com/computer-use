@@ -255,14 +255,20 @@ An app's tier comes from its category, which the module owns, and neither the ag
 
 A terminal, a shell or the file manager is a broad-reach app: its grant request carries a warning and has high risk.
 
+A click-only app takes single and double clicks alike.
+The system and some apps count two single clicks close together as a double click, each by a time and distance of its own, so the module can't hold the two apart in every app.
+
 Never grantable:
 - the app the module runs in, and the module's own windows;
 - the operating system's permission, elevation and sign-in prompts, and the lock screen;
 - system settings and control panels, security centers, registry editors, and credential and key stores;
+- on-screen keyboards and input panels: Windows' on-screen keyboard, touch keyboard, emoji panel and clipboard list, and macOS's Accessibility Keyboard, Keyboard Viewer and Character Viewer;
+- the clipboard managers, launchers, text expanders and automation tools the module lists;
 - elevated windows: the system drops input to them silently, so the target check reads the target process's elevation and refuses with that reason.
 
 The app's policy may also deny apps; that is its decision, not the module's.
 The category lists match a Windows app by its program's file name and a macOS app by its bundle identifier, each without regard to case, and an app on no list is Full.
+The lists hold the well-known apps of each kind and can't be complete, so an app of such a kind that is on no list is Full too.
 A remembered grant matches its subject exactly, so every Windows identity takes one lowercase form of its path, and every macOS identity is its bundle identifier in lowercase.
 
 ### Target check
@@ -274,7 +280,8 @@ The app is identified by its identity, never by its display name:
 - Linux on X11, planned and not built yet: the window in `_NET_ACTIVE_WINDOW` and its `_NET_WM_PID`.
 
 A mouse action also checks the top-level window under its point, since the input lands there whatever is frontmost.
-That window must belong to a granted app, or be a menu or popup owned by the frontmost granted window.
+That window must belong to the app in front, as the app's own menu or popup does.
+Any other window there is refused, also one of an app that is granted at the full level.
 On Windows, File Explorer's windows other than its folder windows belong to no app, as in [Screenshots](#screenshots): the desktop, the taskbar and the window switcher, and also File Explorer's own menus and dialogs.
 So input is refused when one of them is in front, or under a point, though File Explorer's process draws it.
 
