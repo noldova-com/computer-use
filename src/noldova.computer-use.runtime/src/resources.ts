@@ -327,7 +327,23 @@ export class Resources {
   public static readonly systemSettingsAppIds: readonly string[] = [
     "systemsettings.exe", "control.exe", "mmc.exe", "regedit.exe", "securityhealthhost.exe", "com.apple.systempreferences"
   ];
-  public static readonly credentialStoreAppIds: readonly string[] = ["credwiz.exe", "com.apple.keychainaccess", "com.apple.passwords"];
+  public static readonly credentialStoreAppIds: readonly string[] = [
+    "credwiz.exe", "com.apple.keychainaccess", "com.apple.passwords",
+    "1password.exe", "bitwarden.exe", "nordpass.exe", "keeperpasswordmanager.exe", "protonpass.exe", "enpass.exe", "keepass.exe", "keepassxc.exe",
+    "keepassx.exe", "keeweb.exe", "pwsafe.exe", "passworddepot.exe", "buttercup.exe", "padloc.exe", "passbolt.exe", "authpass.exe",
+    "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop", "com.bitwarden.beta.desktop", "com.nordsec.nordpass",
+    "com.lastpass.lastpassmacdesktop", "com.dashlane.dashlanephonefinal", "com.keepersecurity.passwordmanager", "com.callpod.keepermac.lite",
+    "me.proton.pass.electron", "in.sinew.enpass-desktop", "com.sibersystems.roboform", "com.sibersystems.roboformmac", "org.keepassxc.keepassxc",
+    "org.keepassx.keepassx", "com.hicknhacksoftware.macpass", "com.keepassium.ios", "com.keepassium.ios.pro", "com.keepassium.intune",
+    "com.markmcguill.strongbox", "com.markmcguill.strongbox.mac", "com.markmcguill.strongbox.pro", "net.antelle.keeweb", "org.pwsafe.pwsafe",
+    "com.app77.pwsafemac", "pw.buttercup.desktop", "app.padloc", "design.codeux.authpass", "com.outercorner.secrets", "app.elpass.macos",
+    "com.safeincloud.safe-in-cloud.osx", "com.mseven.msecuremac", "com.symantec.nortonpasswordmanager.combined", "net.zetetic.strip.mac",
+    "com.lunabee.sg.onesafemac",
+    "authenticator.exe", "proton-authenticator.exe", "winauth.exe", "com.yubico.yubioath", "me.proton.authenticator", "io.ente.auth.mac",
+    "me.tij.raivo-macos", "com.neilsardesai.step-two-mac", "maccatalyst.de.cooperrs.authenticator"
+  ];
+  public static readonly enteAuthProgram: string = "auth.exe";
+  public static readonly enteAuthPublisher: string = "ente technologies, inc.";
   public static readonly appNameParameterName: string = "appName";
   public static readonly atParameterName: string = "at";
   public static readonly bgraParameterName: string = "bgra";

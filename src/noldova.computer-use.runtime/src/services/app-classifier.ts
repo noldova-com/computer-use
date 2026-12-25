@@ -6,7 +6,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { AppIdentity } from "../models/backend/app-identity.ts";
+import type { AppInfo } from "../models/backend/app-info.ts";
 import { AppCategory } from "../models/app-category.ts";
 import { Resources } from "../resources.ts";
 
@@ -23,9 +23,12 @@ export class AppClassifier {
     ...Resources.credentialStoreAppIds.map(t => [t, AppCategory.CredentialStore] as const)
   ]);
 
-  public classify(identity: AppIdentity): AppCategory {
-    const name = identity.id.slice(Math.max(identity.id.lastIndexOf(Resources.windowsPathSeparator), identity.id.lastIndexOf(Resources.posixPathSeparator)) + 1);
+  public classify(app: AppInfo): AppCategory {
+    const id = app.identity.id;
+    const name = id.slice(Math.max(id.lastIndexOf(Resources.windowsPathSeparator), id.lastIndexOf(Resources.posixPathSeparator)) + 1).toLowerCase();
+    if (name === Resources.enteAuthProgram && app.publisher?.toLowerCase() === Resources.enteAuthPublisher)
+      return AppCategory.CredentialStore;
 
-    return AppClassifier.categories.get(name.toLowerCase()) ?? AppCategory.Other;
+    return AppClassifier.categories.get(name) ?? AppCategory.Other;
   }
 }
