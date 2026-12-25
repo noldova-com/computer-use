@@ -132,7 +132,7 @@ The module's own text, such as a screenshot's frame, names no origin.
 | `computer_screenshot` | `display?: string`, `scale?: number` (0.1–1) | low | none | never; it masks every app the session isn't granted |
 | `computer_zoom` | `region: [x0, y0, x1, y1]`, `scale?: number` (0.1–1) | low | none | the session has no frame yet, or the region is outside it |
 | `computer_read_window` | `control?: string` | low | none | the window in front belongs to an app that isn't granted or is never grantable; a `control` that isn't an ID of the session's read fails as `Stale` |
-| `computer_click` | `x`, `y` or `control: string`, `button?: "left" \| "right" \| "middle"`, `count?: 1 \| 2 \| 3`, `modifiers?: string`, `summary: string` | medium | `computer-use.controlApp`, subject the target app, input `click` | the target check fails; or, in a click-only app, the button is right, the count is 3 or modifiers are given |
+| `computer_click` | `x`, `y` or `control: string`, `button?: "left" \| "right" \| "middle"`, `count?: 1 \| 2 \| 3`, `modifiers?: string`, `summary: string` | medium | `computer-use.controlApp`, subject the target app, input `click` | the target check fails; or, in a click-only app, the button isn't left, the count is 3 or modifiers are given |
 | `computer_scroll` | `x`, `y` or `control: string`, `direction: "up" \| "down" \| "left" \| "right"`, `amount: number` (1–50), `summary: string` | medium | `computer-use.controlApp`, subject the target app, input `scroll` | the target check fails |
 | `computer_move` | `x`, `y` or `control: string` | medium | `computer-use.controlApp`, subject the target app, input `move`, with no summary | the target check fails, or the app isn't full tier |
 | `computer_drag` | `to: [x, y] \| string`, `from?: [x, y] \| string`, `button?`, `modifiers?`, `summary: string` | medium | `computer-use.controlApp`, subject the target app, input `drag` | the target check fails at either end, or the app isn't full tier |
@@ -250,7 +250,7 @@ An app's tier comes from its category, which the module owns, and neither the ag
 | Tier | The agent may | Categories |
 |---|---|---|
 | View only | see it in screenshots | web browsers, and the trading apps the module lists |
-| Click only | click with the left or middle button, and scroll | terminals, shells, code editors and IDEs |
+| Click only | click with the left button, and scroll | terminals, shells, code editors and IDEs |
 | Full | use every input tool | every other grantable app |
 
 A terminal, a shell or the file manager is a broad-reach app: its grant request carries a warning and has high risk.

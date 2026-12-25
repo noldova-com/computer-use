@@ -32,6 +32,6 @@ export class AppTier {
     if (this !== AppTier.ClickOnly)
       return this.allows(InputKind.Click);
 
-    return button !== PointerButton.Right && count !== ClickCount.Triple && modifiers.length === 0;
+    return button === PointerButton.Left && count !== ClickCount.Triple && modifiers.length === 0;
   }
 }
