@@ -55,4 +55,49 @@ describe("the app classifier", () => {
       apps: tiers.map(([app, tier]) => ({ identity: app.identity.id, name: app.name, publisher: app.publisher, isRunning: app.isRunning, tier, isGranted: false }))
     });
   });
+
+  it("grants a password manager or an app that shows one-time codes at no tier, in the letter case its maker writes", async () => {
+    const harness = await RuntimeHarness.startAsync();
+    const programs: readonly string[] = [
+      "1Password.exe", "Bitwarden.exe", "NordPass.exe", "keeperpasswordmanager.exe", "ProtonPass.exe", "Enpass.exe", "KeePass.exe", "KeePassXC.exe",
+      "KeePassX.exe", "KeeWeb.exe", "pwsafe.exe", "PasswordDepot.exe", "Buttercup.exe", "padloc.exe", "passbolt.exe", "authpass.exe",
+      "authenticator.exe", "proton-authenticator.exe", "WinAuth.exe"
+    ];
+    const bundleIds: readonly string[] = [
+      "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop", "com.bitwarden.beta.desktop", "com.nordsec.nordpass",
+      "com.lastpass.lastpassmacdesktop", "com.dashlane.dashlanephonefinal", "com.keepersecurity.passwordmanager", "com.callpod.keepermac.lite",
+      "me.proton.pass.electron", "in.sinew.Enpass-Desktop", "com.SiberSystems.RoboForm", "com.sibersystems.RoboFormMac", "org.keepassxc.keepassxc",
+      "org.keepassx.keepassx", "com.hicknhacksoftware.MacPass", "com.keepassium.ios", "com.keepassium.ios.pro", "com.keepassium.intune",
+      "com.markmcguill.strongbox", "com.markmcguill.strongbox.mac", "com.markmcguill.strongbox.pro", "net.antelle.keeweb", "org.pwsafe.pwsafe",
+      "com.app77.pwsafemac", "pw.buttercup.desktop", "app.padloc", "design.codeux.authpass", "com.outercorner.Secrets", "app.elpass.macos",
+      "com.safeincloud.Safe-In-Cloud.OSX", "com.mseven.msecuremac", "com.symantec.NortonPasswordManager.combined", "net.zetetic.Strip.mac",
+      "com.lunabee.sg.onesafemac", "com.yubico.yubioath", "me.proton.authenticator", "io.ente.auth.mac", "me.tij.Raivo-MacOS",
+      "com.NeilSardesai.Step-Two-Mac", "maccatalyst.de.cooperrs.Authenticator"
+    ];
+    harness.apps.apps = [
+      ...programs.map(t => new AppInfo(new AppIdentity(`C:\\Program Files\\Maker\\${t}`), t, null, true, false)),
+      ...bundleIds.map(t => new AppInfo(AppIdentity.ofMacBundleId(t), t, null, true, false))
+    ];
+
+    const call = harness.callAsync("computer_list_apps", {});
+    await harness.answerAsync(RuntimeHarness.controlScreen, PermissionOption.AllowOnce);
+
+    assert.deepEqual((await call).structured, {
+      apps: harness.apps.apps.map(t => ({ identity: t.identity.id, name: t.name, publisher: null, isRunning: true, tier: null, isGranted: false }))
+    });
+  });
+
+  it("knows Ente Auth by its general file name only together with its publisher", async () => {
+    const harness = await RuntimeHarness.startAsync();
+    const identity = new AppIdentity("C:\\Program Files\\Maker\\Auth.exe");
+    const publishers: readonly (string | null)[] = ["ENTE TECHNOLOGIES, INC.", "Example Ltd", null];
+    harness.apps.apps = publishers.map(t => new AppInfo(identity, "Auth", t, true, false));
+
+    const call = harness.callAsync("computer_list_apps", {});
+    await harness.answerAsync(RuntimeHarness.controlScreen, PermissionOption.AllowOnce);
+
+    assert.deepEqual((await call).structured, {
+      apps: publishers.map((t, i) => ({ identity: identity.id, name: "Auth", publisher: t, isRunning: true, tier: i === 0 ? null : "Full", isGranted: false }))
+    });
+  });
 });

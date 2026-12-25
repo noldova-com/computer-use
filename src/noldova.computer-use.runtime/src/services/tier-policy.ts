@@ -18,13 +18,13 @@ export class TierPolicy {
   }
 
   public isBroadReach(app: AppInfo): boolean {
-    return this.classifier.classify(app.identity).isBroadReach;
+    return this.classifier.classify(app).isBroadReach;
   }
 
   public tierOf(app: AppInfo): AppTier | null {
     if (app.isHost)
       return null;
 
-    return this.classifier.classify(app.identity).tier;
+    return this.classifier.classify(app).tier;
   }
 }

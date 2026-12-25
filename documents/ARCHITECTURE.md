@@ -262,13 +262,15 @@ Never grantable:
 - the app the module runs in, and the module's own windows;
 - the operating system's permission, elevation and sign-in prompts, and the lock screen;
 - system settings and control panels, security centers, registry editors, and credential and key stores;
+- password managers, and authenticator apps that show one-time codes, those the module lists;
 - on-screen keyboards and input panels: Windows' on-screen keyboard, touch keyboard, emoji panel and clipboard list, and macOS's Accessibility Keyboard, Keyboard Viewer and Character Viewer;
 - the clipboard managers, launchers, text expanders and automation tools the module lists;
 - elevated windows: the system drops input to them silently, so the target check reads the target process's elevation and refuses with that reason.
 
 The app's policy may also deny apps; that is its decision, not the module's.
 The category lists match a Windows app by its program's file name and a macOS app by its bundle identifier, each without regard to case, and an app on no list is Full.
-The lists hold the well-known apps of each kind and can't be complete, so an app of such a kind that is on no list is Full too.
+Ente Auth's program on Windows has the general name `auth.exe`, so it also needs its publisher's name, from the file's signature.
+The lists hold the well-known apps of each kind and can't be complete, so an app of such a kind that is on no list is Full too: a password manager the module doesn't list is asked about like any other app.
 A remembered grant matches its subject exactly, so every Windows identity takes one lowercase form of its path, and every macOS identity is its bundle identifier in lowercase.
 
 ### Target check
