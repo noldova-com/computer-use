@@ -383,7 +383,7 @@ export class Resources {
     "Clicks at a point of the latest full screenshot, in its image's pixels, or on control, an ID of the latest computer_read_window, in the window in front, " +
     "which must belong to an app this session holds. " +
     "button is left, right or middle, left by default; count is 1, 2 or 3; modifiers names the keys held, each once, such as Control+Shift. " +
-    "A click-only app takes only left and middle clicks, single or double, without modifiers. Each call raises a request the person's grant answers, with summary as the person reads it.";
+    "A click-only app takes only left clicks, single or double, without modifiers. Each call raises a request the person's grant answers, with summary as the person reads it.";
   public static readonly clickedField: string = "clicked";
   public static readonly clickInputMessage: string =
     "computer_click takes x and y, whole pixels of the latest full screenshot, or control, an ID of the latest read of the window; " +
@@ -901,7 +901,7 @@ export class Resources {
   private static readonly macStartupPhases: readonly string[] = ["process launch", "macOS startup before script entry", "framework imports", "AppKit initialization", "ready signal"];
 
   public static formatClickOnlyDisallows(name: string): string {
-    return `${name} is granted at the ClickOnly tier, which allows only left and middle clicks, single or double, without modifiers. Nothing was sent.`;
+    return `${name} is granted at the ClickOnly tier, which allows only left clicks, single or double, without modifiers. Nothing was sent.`;
   }
 
   public static formatControlBeforeParent(handle: string): string {
