@@ -4,6 +4,12 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.9
+
+- In a terminal or code editor an agent clicks only with the left button. A right or middle click there is refused with a clear message, and nothing is sent (#289).
+- The packages take Noldova Desktop's `@noldova/desktop.*` at `>=0.0.76 <0.1.0`, up from `>=0.0.71`, and `module.json` names `>=0.0.76 <0.1.0` as its `noldovaDesktop` range (#274, #278, #282, #286).
+- The window package is built with the UI kit, `@noldova/ui.components.angular`, at 0.0.120, up from 0.0.114 (#272, #276, #280, #288, #292).
+
 ## 0.0.8
 
 - On a slow or busy Mac, a request to control an app no longer fails while the macOS input process starts: a call waits as long as the start goes on, up to its own deadline, so the approval card comes later instead of not at all (#258).
