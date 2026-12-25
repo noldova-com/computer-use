@@ -4,6 +4,11 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.10
+
+- On-screen keyboards, and well-known clipboard managers, launchers, text expanders and automation tools, can never be allowed, also when they were allowed before. The list can't be complete (#299).
+- The packages take Noldova Desktop's `@noldova/desktop.*` at `>=0.0.77 <0.1.0`, up from `>=0.0.76`, and `module.json` names `>=0.0.77 <0.1.0` as its `noldovaDesktop` range (#298).
+
 ## 0.0.9
 
 - In a terminal or code editor an agent clicks only with the left button. A right or middle click there is refused with a clear message, and nothing is sent (#289).
