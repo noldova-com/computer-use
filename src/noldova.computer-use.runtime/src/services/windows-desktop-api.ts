@@ -24,6 +24,7 @@ import type { IWindowsImageJson } from "../interfaces/i-windows-image-json.ts";
 import type { IWindowsOutcomeJson } from "../interfaces/i-windows-outcome-json.ts";
 import type { IWindowsPointJson } from "../interfaces/i-windows-point-json.ts";
 import type { IWindowsProgramJson } from "../interfaces/i-windows-program-json.ts";
+import type { IWindowsSignerJson } from "../interfaces/i-windows-signer-json.ts";
 import type { IWindowsTargetJson } from "../interfaces/i-windows-target-json.ts";
 import type { IWindowsWindowJson } from "../interfaces/i-windows-window-json.ts";
 import type { IWindowsWindowListJson } from "../interfaces/i-windows-window-list-json.ts";
@@ -110,6 +111,10 @@ export class WindowsDesktopApi implements IWindowsDesktopApi {
 
   public describeProgram(programPath: string): IWindowsProgramJson {
     return this.load().describeProgram(programPath);
+  }
+
+  public async readProgramSigner(programPath: string): Promise<IWindowsSignerJson | null> {
+    return await this.load().readProgramSigner(programPath);
   }
 
   public readProgramIcon(programPath: string, size: number): IWindowsImageJson | null {

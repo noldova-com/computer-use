@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { JsonObject } from "@noldova/computer-use.protocol";
+import { AppDescription } from "@noldova/computer-use.runtime";
 import { PermissionDecision, PermissionDetailKind, PermissionOption, ToolAbortReason, ToolFailureCode, ToolRisk } from "@noldova/desktop.runtime";
 
 import { BackendFailureException } from "../doubles/backend-failure.fixture.ts";
@@ -24,6 +25,7 @@ describe("computer_request_apps", () => {
 
   it("raises one control_app request per app, with the app as its subject and what the person needs to decide", async () => {
     const harness = await RuntimeHarness.startAsync();
+    harness.apps.descriptions = new Map([[RuntimeHarness.notes.identity.id, new AppDescription(RuntimeHarness.notes.identity, "Notes", "Example Ltd", null)]]);
 
     const call = harness.callAsync("computer_request_apps", request(RuntimeHarness.notes.identity.id));
     await harness.answerAsync("computer-use.controlScreen", PermissionOption.AllowOnce);

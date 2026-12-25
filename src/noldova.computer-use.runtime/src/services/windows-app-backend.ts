@@ -13,11 +13,13 @@ import { setImmediate } from "node:timers/promises";
 import type { IAppBackend } from "../interfaces/backend/i-app-backend.ts";
 import type { IWindowsDesktopApi } from "../interfaces/i-windows-desktop-api.ts";
 import type { IWindowsProgramJson } from "../interfaces/i-windows-program-json.ts";
+import type { IWindowsSignerJson } from "../interfaces/i-windows-signer-json.ts";
 import { AppDescription } from "../models/backend/app-description.ts";
 import { AppIdentity } from "../models/backend/app-identity.ts";
 import { AppInfo } from "../models/backend/app-info.ts";
 import { Resources } from "../resources.ts";
 import { BackendFailures } from "./backend-failures.ts";
+import { NativeAnswers } from "./native-answers.ts";
 import { PngEncoder } from "./png-encoder.ts";
 
 export class WindowsAppBackend implements IAppBackend {
@@ -57,8 +59,10 @@ export class WindowsAppBackend implements IAppBackend {
     const program = this.describe(identity, identity.id);
     const icon = await this.readIconAsync(identity.id, iconSize);
     signal.throwIfAborted();
+    const signer = await this.readSignerAsync(identity.id, signal);
+    signal.throwIfAborted();
 
-    return new AppDescription(identity, WindowsAppBackend.trimmed(program.description) ?? path.win32.parse(identity.id).name, WindowsAppBackend.trimmed(program.signer), icon);
+    return new AppDescription(identity, WindowsAppBackend.trimmed(program.description) ?? path.win32.parse(identity.id).name, WindowsAppBackend.trimmed(signer?.name ?? null), icon, signer?.isSystem);
   }
 
   private static async isFileAsync(programPath: string): Promise<boolean> {
@@ -88,6 +92,17 @@ export class WindowsAppBackend implements IAppBackend {
       this.programs.set(identity.id, program);
     }
     return program;
+  }
+
+  private async readSignerAsync(programPath: string, signal: AbortSignal): Promise<IWindowsSignerJson | null> {
+    try {
+      return await NativeAnswers.untilEndedAsync(this.api.readProgramSigner(programPath), signal);
+    } catch (error) {
+      if (signal.aborted || !BackendFailures.isBackendFailure(error))
+        throw error;
+
+      return null;
+    }
   }
 
   private async readIconAsync(programPath: string, size: number): Promise<Uint8Array | null> {

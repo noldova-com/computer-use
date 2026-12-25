@@ -41,6 +41,8 @@ const NOTIFICATION_GROUP = "computer-use-native";
 const NOTIFIER = "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'";
 const NOTIFY = `${NOTIFIER}; [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null; $xml = New-Object Windows.Data.Xml.Dom.XmlDocument; $xml.LoadXml('<toast><visual><binding template="ToastGeneric"><text>Computer-use test</text></binding></visual></toast>'); $toast = [Windows.UI.Notifications.ToastNotification]::new($xml); $toast.Tag = '${NOTIFICATION_TAG}'; $toast.Group = '${NOTIFICATION_GROUP}'; [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show($toast)`;
 const REMOVE_NOTIFICATION = `${NOTIFIER}; [Windows.UI.Notifications.ToastNotificationManager]::History.Remove('${NOTIFICATION_TAG}', '${NOTIFICATION_GROUP}', $app)`;
+const DRIVER_PROGRAM = "netkvmp.exe";
+const STORE_PACKAGE = "\\windowsapps\\microsoft.windowsstore_";
 const FOLDER_WINDOW_CLASS = "CabinetWClass";
 const CHILD_WIDTH = 180;
 const CHILD_TEXT = "Other app's text";
@@ -178,6 +180,47 @@ describe("the Windows backend on the desktop", { skip: process.platform !== "win
     const alphas = icon.rows().flat().map(t => t[3] ?? Number.NaN);
     assert.ok(alphas.includes(0) && alphas.includes(255), `The icon's alphas run from ${Math.min(...alphas)} to ${Math.max(...alphas)}, not from clear to solid.`);
     assert.equal(await backend.apps.describeAppAsync(AppIdentity.ofWindowsPath(path.join(path.dirname(process.execPath), "absent.exe")), 64, AbortSignal.timeout(TIMEOUT_MS)), null);
+  });
+
+  it("names who published a program, from its file or the system's catalogs, and nobody for a changed copy of it", async t => {
+    const command = path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "cmd.exe");
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "signer-"));
+    t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+    const changed = path.join(folder, "cmd.exe");
+    fs.writeFileSync(changed, Buffer.concat([fs.readFileSync(command), Buffer.from([0])]));
+
+    const read = [];
+    for (const program of [process.execPath, command, changed]) {
+      const app = await backend.apps.describeAppAsync(AppIdentity.ofWindowsPath(program), 64, AbortSignal.timeout(TIMEOUT_MS));
+      read.push([app?.publisher, app?.isSystem]);
+    }
+
+    assert.deepEqual(read, [["OpenJS Foundation", false], ["Microsoft Windows", true], [null, false]]);
+  });
+
+  it("names the Microsoft Store for a program its package brought without a signature in the file", async t => {
+    const apps = await backend.apps.listAppsAsync(AbortSignal.timeout(TIMEOUT_MS));
+    const unsigned = apps.find(u => u.publisher === null && u.identity.id.includes(STORE_PACKAGE));
+    if (unsigned === undefined) {
+      t.skip("This computer has no Microsoft Store app whose program has no signature of its own.");
+      return;
+    }
+
+    const app = await backend.apps.describeAppAsync(unsigned.identity, 64, AbortSignal.timeout(TIMEOUT_MS));
+
+    assert.deepEqual([app?.publisher, app?.isSystem], ["Microsoft Store", false]);
+  });
+
+  it("names nobody for another maker's program that Microsoft signed as a part of a driver", async t => {
+    const driver = path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", DRIVER_PROGRAM);
+    if (!fs.existsSync(driver)) {
+      t.skip(`This computer has no ${DRIVER_PROGRAM}, which the VirtIO network driver installs.`);
+      return;
+    }
+
+    const app = await backend.apps.describeAppAsync(AppIdentity.ofWindowsPath(driver), 64, AbortSignal.timeout(TIMEOUT_MS));
+
+    assert.deepEqual([app?.publisher, app?.isSystem], [null, false]);
   });
 
   it("reads the test window in front, not elevated", async () => {

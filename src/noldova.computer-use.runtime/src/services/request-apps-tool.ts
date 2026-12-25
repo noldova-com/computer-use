@@ -22,6 +22,7 @@ import { ToolTraits } from "../models/tool-traits.ts";
 import { Resources } from "../resources.ts";
 import { AppListing } from "./app-listing.ts";
 import { CallFailures } from "./call-failures.ts";
+import type { PublisherReader } from "./publisher-reader.ts";
 import type { TierPolicy } from "./tier-policy.ts";
 
 export class RequestAppsTool implements IComputerTool {
@@ -33,11 +34,13 @@ export class RequestAppsTool implements IComputerTool {
   );
   private readonly backend: IAppBackend;
   private readonly policy: TierPolicy;
+  private readonly publishers: PublisherReader;
   private readonly record: GrantRecord;
 
-  public constructor(backend: IAppBackend, policy: TierPolicy, record: GrantRecord) {
+  public constructor(backend: IAppBackend, policy: TierPolicy, record: GrantRecord, publishers: PublisherReader) {
     this.backend = backend;
     this.policy = policy;
+    this.publishers = publishers;
     this.record = record;
   }
 
@@ -68,10 +71,11 @@ export class RequestAppsTool implements IComputerTool {
 
   private async requestAsync(app: AppInfo, tier: AppTier, reason: string, context: IToolCallContext): Promise<AppRequestOutcome> {
     const isBroadReach = this.policy.isBroadReach(app);
+    const publisher = await this.publishers.readAsync(app, context.signal);
     const details = [
       new PermissionDetail(Resources.appDetailName, app.name),
       new PermissionDetail(Resources.identityDetailName, app.identity.id),
-      new PermissionDetail(Resources.publisherDetailName, app.publisher ?? Resources.noPublisher),
+      ...(publisher === null ? [] : [new PermissionDetail(Resources.publisherDetailName, publisher)]),
       new PermissionDetail(Resources.tierDetailName, tier.value),
       new PermissionDetail(Resources.reasonDetailName, reason, PermissionDetailKind.AgentText),
       ...(isBroadReach ? [new PermissionDetail(Resources.broadReachWarningDetailName, Resources.broadReachWarning)] : [])

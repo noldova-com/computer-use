@@ -14,6 +14,7 @@ import type { IMacSignatureReader } from "../interfaces/i-mac-signature-reader.t
 import { AppDescription } from "../models/backend/app-description.ts";
 import { AppIdentity } from "../models/backend/app-identity.ts";
 import { AppInfo } from "../models/backend/app-info.ts";
+import type { AppSigner } from "../models/backend/app-signer.ts";
 import { Resources } from "../resources.ts";
 import { BackendAnswers } from "./backend-answers.ts";
 import type { MacDesktopApi } from "./mac-desktop-api.ts";
@@ -52,10 +53,10 @@ export class MacAppBackend implements IAppBackend {
     signal.throwIfAborted();
     if (app === null)
       return null;
-    const publisher = await this.readPublisherAsync(app.path, signal);
+    const signer = await this.readSignerAsync(app.path, signal);
 
     return BackendAnswers.read(Resources.macScriptMethods.describeBundle, app,
-      () => new AppDescription(identity, app.name, publisher, app.icon === null ? null : new Uint8Array(Buffer.from(app.icon, Resources.base64Encoding))));
+      () => new AppDescription(identity, app.name, signer?.name ?? null, app.icon === null ? null : new Uint8Array(Buffer.from(app.icon, Resources.base64Encoding)), signer?.isSystem));
   }
 
   private async describeAppsAsync(paths: readonly string[], signal: AbortSignal): Promise<readonly IMacAppJson[]> {
@@ -69,7 +70,7 @@ export class MacAppBackend implements IAppBackend {
     return apps;
   }
 
-  private async readPublisherAsync(bundlePath: string, signal: AbortSignal): Promise<string | null> {
+  private async readSignerAsync(bundlePath: string, signal: AbortSignal): Promise<AppSigner | null> {
     try {
       return await this.signatures.readSignerAsync(bundlePath, signal);
     } catch (error) {

@@ -28,7 +28,8 @@ describe("AppDescription", () => {
   it("holds an app without a publisher or an icon", () => {
     const app = new AppDescription(identity, "Sample", null, null);
 
-    assert.deepEqual([app.publisher, app.icon], [null, null]);
+    assert.deepEqual([app.publisher, app.icon, app.isSystem], [null, null, false]);
+    assert.equal(new AppDescription(identity, "Sample", null, null, true).isSystem, true);
   });
 
   it("refuses a blank name", () => {

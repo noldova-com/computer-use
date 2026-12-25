@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 
-import { MacScriptFailedException } from "@noldova/computer-use.runtime/macos";
+import { AppSigner, MacScriptFailedException } from "@noldova/computer-use.runtime/macos";
 import { ProcessStartFailedException } from "@noldova/desktop.runtime";
 
 import { HangGuard } from "./hang-guard.fixture.ts";
@@ -127,13 +127,13 @@ describe("the macOS backend's apps", () => {
   it("describes an app by its bundle's name, with the icon the script draws at the size asked and its bundle's signer as publisher", async () => {
     const { channel, signatures, backend } = MacBackendHarness.start();
     channel.answers.set("describeBundle", { name: "Notes", path: "/Applications/Notes.app", icon: Buffer.from([137, 80, 78, 71]).toString("base64") });
-    signatures.signers.set("/Applications/Notes.app", "Example Corp");
+    signatures.signers.set("/Applications/Notes.app", new AppSigner("Example Corp", true));
 
     const app = await backend.apps.describeAppAsync(NOTES, 64, HangGuard.signal());
 
     assert.deepEqual(channel.named("describeBundle"), [{ bundleId: "com.example.notes", iconSize: 64 }]);
     assert.deepEqual(signatures.read, ["/Applications/Notes.app"]);
-    assert.deepEqual([app?.identity, app?.name, app?.publisher, [...app?.icon ?? []]], [NOTES, "Notes", "Example Corp", [137, 80, 78, 71]]);
+    assert.deepEqual([app?.identity, app?.name, app?.publisher, app?.isSystem, [...app?.icon ?? []]], [NOTES, "Notes", "Example Corp", true, [137, 80, 78, 71]]);
   });
 
   it("describes an app without an icon when the script draws none, and without a publisher when its bundle has no signer", async () => {
@@ -142,7 +142,7 @@ describe("the macOS backend's apps", () => {
 
     const app = await backend.apps.describeAppAsync(NOTES, 64, HangGuard.signal());
 
-    assert.deepEqual([app?.icon, app?.publisher], [null, null]);
+    assert.deepEqual([app?.icon, app?.publisher, app?.isSystem], [null, null, false]);
   });
 
   it("describes an app without a publisher when its signature can't be read", async () => {

@@ -573,6 +573,25 @@ export interface IWindowsDesktopApi {
   describeProgram(programPath: string): IWindowsProgramJson;
 
   /**
+   * Reads who published a program, away from the calling thread: the signer Windows verifies for the file, in the file or in one of the
+   * system's catalogs, or `Microsoft Store` for a program without one in a package the store installed.
+   *
+   * @param programPath The program's full path.
+   * @returns The program's signer, or `null` when Windows verifies none.
+   * @throws {RangeError} Throws when the path is empty or too long.
+   * @throws {AddonLoadException} Throws on the first call when the addon can't be loaded.
+   *
+   * @example
+   * ```ts
+   * import type { IWindowsDesktopApi } from "@noldova/computer-use.runtime/windows";
+   *
+   * declare const api: IWindowsDesktopApi;
+   * console.log((await api.readProgramSigner("C:\\Windows\\notepad.exe"))?.name);
+   * ```
+   */
+  readProgramSigner(programPath: string): Promise<IWindowsSignerJson | null>;
+
+  /**
    * Reads the first icon a program's file holds, as Explorer shows it, drawn at the size asked.
    *
    * @remarks
@@ -985,6 +1004,21 @@ export interface IWindowsProgramJson {
    * signature doesn't verify.
    */
   readonly signer: string | null;
+}
+
+/**
+ * Who published a program, as Windows verified it.
+ */
+export interface IWindowsSignerJson {
+  /**
+   * Whether the certificate is the one Microsoft signs Windows' own parts with, and Microsoft's own root confirms it.
+   */
+  readonly isSystem: boolean;
+
+  /**
+   * The name on the certificate, or `Microsoft Store`.
+   */
+  readonly name: string;
 }
 
 /**

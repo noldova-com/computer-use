@@ -22,6 +22,7 @@ export type { IWindowsImageJson } from "../../interfaces/i-windows-image-json.ts
 export type { IWindowsOutcomeJson } from "../../interfaces/i-windows-outcome-json.ts";
 export type { IWindowsPointJson } from "../../interfaces/i-windows-point-json.ts";
 export type { IWindowsProgramJson } from "../../interfaces/i-windows-program-json.ts";
+export type { IWindowsSignerJson } from "../../interfaces/i-windows-signer-json.ts";
 export type { IWindowsStackedWindowJson } from "../../interfaces/i-windows-stacked-window-json.ts";
 export type { IWindowsTargetJson } from "../../interfaces/i-windows-target-json.ts";
 export type { IWindowsWindowJson } from "../../interfaces/i-windows-window-json.ts";

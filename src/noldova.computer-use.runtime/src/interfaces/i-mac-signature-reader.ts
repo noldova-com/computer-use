@@ -6,6 +6,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type { AppSigner } from "../models/backend/app-signer.ts";
+
 export interface IMacSignatureReader {
-  readSignerAsync(bundlePath: string, signal: AbortSignal): Promise<string | null>;
+  readSignerAsync(bundlePath: string, signal: AbortSignal): Promise<AppSigner | null>;
 }

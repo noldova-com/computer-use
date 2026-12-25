@@ -18,6 +18,7 @@ import type {
   IWindowsOutcomeJson,
   IWindowsPointJson,
   IWindowsProgramJson,
+  IWindowsSignerJson,
   IWindowsTargetJson,
   IWindowsWindowJson,
   IWindowsWindowListJson
@@ -41,6 +42,7 @@ export class WindowsDesktopApiDouble implements IWindowsDesktopApi {
   public outcome: IWindowsOutcomeJson = { status: "done" };
   public pointer: IWindowsPointJson = { x: 0, y: 0 };
   public programs: ReadonlyMap<string, IWindowsProgramJson> = new Map();
+  public signers: ReadonlyMap<string, IWindowsSignerJson> = new Map();
 
   public listDisplays(): readonly IWindowsDisplayJson[] {
     this.record("listDisplays");
@@ -130,6 +132,12 @@ export class WindowsDesktopApiDouble implements IWindowsDesktopApi {
     this.record("describeProgram", programPath);
 
     return this.programs.get(programPath) ?? { description: null, signer: null };
+  }
+
+  public async readProgramSigner(programPath: string): Promise<IWindowsSignerJson | null> {
+    this.record("readProgramSigner", programPath);
+
+    return this.signers.get(programPath) ?? null;
   }
 
   public readProgramIcon(programPath: string, size: number): IWindowsImageJson | null {
