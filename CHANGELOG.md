@@ -4,6 +4,11 @@
 
 Each version's section is written by the pull request that changes the version, from the pull requests merged since the previous version; other pull requests don't edit this file.
 
+## 0.0.11
+
+- **Who published an app:** when an agent asks to control an app, the request names the publisher from a signature the system confirms, or the store it came from (#305).
+- **Password managers:** password managers and authenticator apps that show one-time codes can never be allowed. The list can't be complete (#307).
+
 ## 0.0.10
 
 - On-screen keyboards, and well-known clipboard managers, launchers, text expanders and automation tools, can never be allowed, also when they were allowed before. The list can't be complete (#299).
