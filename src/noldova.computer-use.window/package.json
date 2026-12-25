@@ -1,6 +1,6 @@
 {
   "name": "@noldova/computer-use.window",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "description": "Computer use's window part: the session's status and the stop control.",
   "type": "module",
   "license": "MIT",
@@ -27,7 +27,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "dependencies": {
-    "@noldova/computer-use.protocol": "0.0.9"
+    "@noldova/computer-use.protocol": "0.0.10"
   },
   "peerDependencies": {
     "@angular/core": ">=22.3.4 <23.0.0",
