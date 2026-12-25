@@ -37,6 +37,23 @@ describe("the input to the window in front", () => {
     assert.deepEqual(harness.input.sent.map(t => t.points), [[new DesktopPoint(3, 1)], [new DesktopPoint(5, 1)]]);
   });
 
+  it("refuses a point another app's window covers when that app is granted at the full level too", async () => {
+    const harness = await ClickCalls.shotAsync();
+    await harness.grantAppAsync(RuntimeHarness.files);
+    await harness.grantAppAsync(RuntimeHarness.terminal);
+    harness.windows.foreground = RuntimeHarness.windowOf(RuntimeHarness.terminal);
+    harness.windows.stacks = [ScreenImages.stackOf([RuntimeHarness.files.identity, new DesktopRect(4, 0, 4, 6)], [RuntimeHarness.terminal.identity, new DesktopRect(0, 0, 8, 6), "100"])];
+    const asked = harness.center.records().length;
+
+    for (const count of [1, 2])
+      await RuntimeHarness.assertFailsAsync(harness.callAsync("computer_click", ClickCalls.clicking(5, 1, { count })), ToolFailureCode.Refused, /^A point of the call lies over a window of C:\\Windows\\explorer\.exe, which covers Command Prompt there\. Nothing was sent\./);
+    assert.equal(harness.center.records().length, asked);
+    assert.equal(harness.input.sent.length, 0);
+
+    await harness.callAsync("computer_click", ClickCalls.clicking(3, 1));
+    assert.deepEqual(harness.input.sent.map(t => t.points), [[new DesktopPoint(3, 1)]]);
+  });
+
   it("refuses a point over no window, or over one that belongs to no app, before raising anything", async () => {
     const harness = await ClickCalls.shotAsync();
     const asked = harness.center.records().length;

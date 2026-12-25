@@ -14,6 +14,7 @@ export class AppCategory {
   public static readonly Terminal: AppCategory = new AppCategory("Terminal", AppTier.ClickOnly, true);
   public static readonly CodeEditor: AppCategory = new AppCategory("CodeEditor", AppTier.ClickOnly, false);
   public static readonly FileManager: AppCategory = new AppCategory("FileManager", AppTier.Full, true);
+  public static readonly InputHelper: AppCategory = new AppCategory("InputHelper", null, false);
   public static readonly SystemPrompt: AppCategory = new AppCategory("SystemPrompt", null, false);
   public static readonly SystemSettings: AppCategory = new AppCategory("SystemSettings", null, false);
   public static readonly CredentialStore: AppCategory = new AppCategory("CredentialStore", null, false);

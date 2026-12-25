@@ -305,6 +305,21 @@ export class Resources {
     "com.jetbrains.rider"
   ];
   public static readonly fileManagerAppIds: readonly string[] = [Resources.fileExplorerProgram, "com.apple.finder"];
+  public static readonly inputHelperAppIds: readonly string[] = [
+    "osk.exe", "tabtip.exe", "textinputhost.exe", "com.apple.inputmethod.assistivecontrol", "com.apple.characterpaletteim", "com.apple.keyboardviewer",
+    "ditto.exe", "copyq.exe", "powertoys.advancedpaste.exe", "org.p0deje.maccy", "com.wiheads.paste", "com.wiheads.paste-direct", "com.tapbots.pastebot2mac",
+    "com.tapbots.pastebot3mac", "com.fiplab.copyclip", "com.fiplab.copyclip3", "com.generalarcade.flycut", "net.sf.jumpcut", "com.clipy-app.clipy",
+    "app.pastenow.pastenow", "com.copyq.copyq", "io.github.hluk.copyq",
+    "powertoys.powerlauncher.exe", "microsoft.cmdpal.ui.exe", "raycast.exe", "flow.launcher.exe", "wox.exe", "listary.exe", "launchy.exe", "ueli.exe",
+    "fluentsearch.exe", "keypirinha.exe", "keypirinha-x64.exe", "keypirinha-x86.exe", "com.apple.spotlight", "com.runningwithcrayons.alfred",
+    "com.raycast.macos", "at.obdev.launchbar", "com.blacktree.quicksilver", "com.ospfranco.sol",
+    "autohotkey.exe", "autohotkey32.exe", "autohotkey64.exe", "autohotkeya32.exe", "autohotkeyu32.exe", "autohotkeyu64.exe", "autohotkeyux.exe",
+    "autohotkey32_uia.exe", "autohotkey64_uia.exe", "autohotkeya32_uia.exe", "autohotkeyu32_uia.exe", "autohotkeyu64_uia.exe", "autoit3.exe",
+    "autoit3_x64.exe", "pad.console.host.exe", "com.apple.automator", "com.apple.shortcuts", "com.apple.scripteditor2", "com.stairways.keyboardmaestro.editor",
+    "com.stairways.keyboardmaestro.engine", "com.hegenberg.bettertouchtool", "org.hammerspoon.hammerspoon",
+    "textexpander.exe", "phraseexpress.exe", "beeftext.exe", "espansod.exe", "com.smileonmymac.textexpander", "com.federicoterzi.espanso",
+    "com.macility.typinator2", "com.typeit4me.typeit4memenu", "com.witt-software.rocket-typist-2"
+  ];
   public static readonly systemPromptAppIds: readonly string[] = [
     "consent.exe", "credentialuibroker.exe", "logonui.exe", "lockapp.exe", "com.apple.securityagent", "com.apple.loginwindow"
   ];
@@ -729,7 +744,8 @@ export class Resources {
   public static readonly refusalSecureInput: string = "The input was refused: an app has secure keyboard entry on.";
   public static readonly requestAppsDescription: string =
     "Asks the person to grant this conversation control of apps, one request per app. Name each app by the identity computer_list_apps gives, never by its name. " +
-    "Each app's result says whether it was granted. Input goes only to granted apps, at the tier each was granted at.";
+    "Each app's result says whether it was granted; NeverGrantable means that no one can grant it, as for a password store, system settings, an on-screen keyboard or a clipboard manager, " +
+    "so don't ask for it again. Input goes only to granted apps, at the tier each was granted at.";
   public static readonly requestAppsFailed: string = "The apps could not be listed to request them.";
   public static readonly requestAppsInputMessage: string =
     "computer_request_apps takes apps, a list of distinct app identities that isn't empty, and reason, the text the person reads.";

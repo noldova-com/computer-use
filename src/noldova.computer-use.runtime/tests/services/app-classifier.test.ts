@@ -28,6 +28,22 @@ describe("the app classifier", () => {
       [new AppInfo(AppIdentity.ofMacBundleId("com.apple.Terminal"), "Terminal", null, true, false), "ClickOnly"],
       [new AppInfo(AppIdentity.ofMacBundleId("com.apple.keychainaccess"), "Keychain Access", null, false, false), null],
       [new AppInfo(new AppIdentity("C:\\Windows\\System32\\SystemSettings.exe"), "Settings", null, false, false), null],
+      [new AppInfo(new AppIdentity("C:\\Windows\\System32\\osk.exe"), "On-Screen Keyboard", null, true, false), null],
+      [new AppInfo(new AppIdentity("C:\\Program Files\\Common Files\\Microsoft Shared\\ink\\TabTip.exe"), "Touch Keyboard", null, true, false), null],
+      [new AppInfo(new AppIdentity("C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\TextInputHost.exe"), "Windows Input Experience", null, true, false), null],
+      [new AppInfo(AppIdentity.ofMacBundleId("com.apple.inputmethod.AssistiveControl"), "Accessibility Keyboard", null, true, false), null],
+      [new AppInfo(AppIdentity.ofMacBundleId("com.apple.CharacterPaletteIM"), "Character Viewer", null, true, false), null],
+      [new AppInfo(AppIdentity.ofMacBundleId("com.apple.KeyboardViewer"), "Keyboard Viewer", null, true, false), null],
+      [new AppInfo(new AppIdentity("C:\\Program Files\\Ditto\\Ditto.exe"), "Ditto", null, true, false), null],
+      [new AppInfo(new AppIdentity("C:\\Program Files\\PowerToys\\PowerToys.PowerLauncher.exe"), "PowerToys Run", null, true, false), null],
+      [new AppInfo(new AppIdentity("C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey64.exe"), "AutoHotkey", null, true, false), null],
+      [new AppInfo(new AppIdentity("C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey64_UIA.exe"), "AutoHotkey", null, true, false), null],
+      [new AppInfo(new AppIdentity("C:\\Program Files\\TextExpander\\TextExpander.exe"), "TextExpander", null, true, false), null],
+      [new AppInfo(AppIdentity.ofMacBundleId("org.p0deje.Maccy"), "Maccy", null, true, false), null],
+      [new AppInfo(AppIdentity.ofMacBundleId("io.github.hluk.CopyQ"), "CopyQ", null, true, false), null],
+      [new AppInfo(AppIdentity.ofMacBundleId("com.raycast.macos"), "Raycast", null, true, false), null],
+      [new AppInfo(AppIdentity.ofMacBundleId("com.stairways.keyboardmaestro.engine"), "Keyboard Maestro Engine", null, true, false), null],
+      [new AppInfo(AppIdentity.ofMacBundleId("com.apple.ScriptEditor2"), "Script Editor", null, true, false), null],
       [new AppInfo(new AppIdentity("C:\\Tools\\chrome.exe.old"), "Old", null, false, false), "Full"]
     ];
     harness.apps.apps = tiers.map(t => t[0]);
