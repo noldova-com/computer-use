@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { after, before, describe, it, mock } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { MacCodeSignProgram } from "@noldova/computer-use.runtime/macos";
+import { AppSigner, MacCodeSignProgram } from "@noldova/computer-use.runtime/macos";
 import { ProcessStartFailedException } from "@noldova/desktop.runtime";
 
 import { ProgramStarts } from "./program-starts.fixture.ts";
@@ -37,28 +37,49 @@ class CodeSignRun {
 }
 
 describe("MacCodeSignProgram", { concurrency: true }, () => {
-  it("reads a Developer ID app's publisher from its first authority, without the team, through the context", async () => {
+  it("reads a Developer ID app's publisher from its first authority, without the team, and checks that certificate, through the context", async () => {
     const { starter, reader } = new CodeSignRun();
 
-    assert.equal(await reader.readSignerAsync("/Applications/Developer.app", AbortSignal.timeout(TIMEOUT_MS)), "Example Corp");
-    assert.deepEqual(starter.requests.map(t => [t.program, [...t.arguments], t.workingFolder, t.environment]),
-      [[process.execPath, [program, "-d", "--verbose=2", "/Applications/Developer.app"], tmpdir(), {}]]);
+    assert.deepEqual(await reader.readSignerAsync("/Applications/Developer.app", AbortSignal.timeout(TIMEOUT_MS)), new AppSigner("Example Corp", false));
+    assert.deepEqual(starter.requests.map(t => [t.program, [...t.arguments], t.workingFolder, t.environment]), [
+      [process.execPath, [program, "-d", "--verbose=2", "/Applications/Developer.app"], tmpdir(), {}],
+      [process.execPath, [program, "--verify", "--ignore-resources", "-R=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] " +
+        "and certificate leaf[subject.CN] = \"Developer ID Application: Example Corp (A1B2C3D4E5)\"", "/Applications/Developer.app"], tmpdir(), {}]
+    ]);
     assert.deepEqual(starter.written, []);
   });
 
-  it("names Apple for Apple's own app, signed by Software Signing", async () => {
-    const { reader } = new CodeSignRun();
+  it("names Apple for the system's own app, under the certificate's name of either macOS version, once the certificate is Apple's own", async () => {
+    const { starter, reader } = new CodeSignRun();
 
-    assert.equal(await reader.readSignerAsync("/System/Applications/Apple.app", AbortSignal.timeout(TIMEOUT_MS)), "Apple");
+    assert.deepEqual([
+      await reader.readSignerAsync("/System/Applications/Apple.app", AbortSignal.timeout(TIMEOUT_MS)),
+      await reader.readSignerAsync("/System/Applications/MacApple.app", AbortSignal.timeout(TIMEOUT_MS))
+    ], [new AppSigner("Apple", true), new AppSigner("Apple", true)]);
+    assert.deepEqual([1, 3].map(t => starter.requests[t]?.arguments[3]),
+      ["-R=anchor apple and certificate leaf[subject.CN] = \"Software Signing\"", "-R=anchor apple and certificate leaf[subject.CN] = \"macOS Software Signing\""]);
   });
 
-  it("names no publisher for an App Store app or a TestFlight build, whose certificate is Apple's, not the publisher's", async () => {
+  it("names no publisher for a signature that only carries the name of Apple's certificate", async () => {
+    const { reader } = new CodeSignRun();
+
+    assert.equal(await reader.readSignerAsync("/Applications/Forged.app", AbortSignal.timeout(TIMEOUT_MS)), null);
+  });
+
+  it("asks for the exact name of a certificate that holds quotation marks", async () => {
+    const { starter, reader } = new CodeSignRun();
+
+    assert.equal((await reader.readSignerAsync("/Applications/Quoted.app", AbortSignal.timeout(TIMEOUT_MS)))?.name, "The \"Example\" Corp");
+    assert.equal(starter.requests[1]?.arguments[3]?.endsWith("= \"Developer ID Application: The \\\"Example\\\" Corp (A1B2C3D4E5)\""), true);
+  });
+
+  it("names the App Store for its app, whose certificate isn't the publisher's, and nothing for a TestFlight build", async () => {
     const { reader } = new CodeSignRun();
 
     assert.deepEqual(await Promise.all([
       reader.readSignerAsync("/Applications/AppStore.app", AbortSignal.timeout(TIMEOUT_MS)),
       reader.readSignerAsync("/Applications/TestFlight.app", AbortSignal.timeout(TIMEOUT_MS))
-    ]), [null, null]);
+    ]), [new AppSigner("App Store", false), null]);
   });
 
   it("names no publisher for an ad hoc signed app or an unsigned one", async () => {
@@ -105,5 +126,17 @@ describe("MacCodeSignProgram, on the test's clock", () => {
     assert.equal(await reading, null);
     assert.equal(codesign.hasExited, true);
     assert.deepEqual(starter.written, ["codesign didn't read the signature of Hang.app in time, so the app shows no publisher."]);
+  });
+
+  it("names no publisher when the check of the certificate passes the time limit", async () => {
+    const { starter, reader } = new CodeSignRun();
+
+    const reading = reader.readSignerAsync("/Applications/HangVerify.app", new AbortController().signal);
+    await starter.nextStartAsync();
+    await starter.nextStartAsync();
+    mock.timers.tick(TIMEOUT_MS);
+
+    assert.equal(await reading, null);
+    assert.deepEqual(starter.written, ["codesign didn't read the signature of HangVerify.app in time, so the app shows no publisher."]);
   });
 });

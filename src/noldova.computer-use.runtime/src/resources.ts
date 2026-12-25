@@ -26,6 +26,7 @@ import type { IMacWindowJson } from "./interfaces/i-mac-window-json.ts";
 import type { IMacWindowListJson } from "./interfaces/i-mac-window-list-json.ts";
 import type { IWindowsDesktopApi } from "./interfaces/i-windows-desktop-api.ts";
 import type { MacScriptProgress } from "./models/mac-script-progress.ts";
+import { MacSignatureRule } from "./models/mac-signature-rule.ts";
 import { MacStartupProgress } from "./models/mac-startup-progress.ts";
 import type { InputSchema } from "./types/input-schema.ts";
 
@@ -75,7 +76,6 @@ export class Resources {
   public static readonly windowsPartiallyExpanded: number = 2;
   public static readonly macAppBundlePattern: RegExp = /^(.*?\.app)(?:\/|$)/u;
   public static readonly macAuthorityPattern: RegExp = /^Authority=(.*)$/mu;
-  public static readonly macDeveloperIdPattern: RegExp = /^Developer ID Application: (.+) \([A-Z0-9]+\)$/u;
   public static readonly privateFileMode: number = 0o600;
   public static readonly privateFolderMode: number = 0o700;
   public static readonly maxProcessId: number = 2_147_483_647;
@@ -143,7 +143,8 @@ export class Resources {
   public static readonly folderWindowClass: string = "CabinetWClass";
   public static readonly windowsAddonFunctions: readonly string[] = [
     "listDisplays", "captureWindow", "getForegroundWindow", "listWindows", "readPointer", "glidePointer", "movePointer", "click", "drag", "scroll", "typeText", "pressKey",
-    "startMonitor", "stopMonitor", "showBorder", "hideBorder", "listAppPaths", "describeProgram", "readProgramIcon", "readControls", "findControl", "hitsControl"
+    "startMonitor", "stopMonitor", "showBorder", "hideBorder", "listAppPaths", "describeProgram", "readProgramSigner", "readProgramIcon",
+    "readControls", "findControl", "hitsControl"
   ];
   public static readonly macWindowRoles: readonly string[] = ["AXWindow"];
   public static readonly macDialogRoles: readonly string[] = ["AXSheet"];
@@ -457,6 +458,8 @@ export class Resources {
   public static readonly countField: string = "count";
   public static readonly appsServiceName: string = "computer-use.apps";
   public static readonly describeAppTimeoutMs: number = 5000;
+  public static readonly publisherTimeoutMs: number = 3000;
+  public static readonly publisherTimedOut: string = "Reading an app's publisher passed its time limit of 3 seconds, so its request names none.";
   public static readonly describeAppTimedOut: string = "Describing an app passed its time limit of 5 seconds, so the apps service answered that it has no description.";
   public static readonly directionDetailName: string = "direction";
   public static readonly directionField: string = "direction";
@@ -586,8 +589,12 @@ export class Resources {
     required: ["apps"],
     additionalProperties: false
   };
-  public static readonly macAppleAuthority: string = "Software Signing";
-  public static readonly macApplePublisher: string = "Apple";
+  public static readonly macSignatureRules: readonly MacSignatureRule[] = [
+    new MacSignatureRule(/^(?:macOS )?Software Signing$/u, "anchor apple", "Apple", true),
+    new MacSignatureRule(/^Apple Mac OS Application Signing$/u, "anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.9]", "App Store", false),
+    new MacSignatureRule(/^Developer ID Application: (.+) \([A-Z0-9]+\)$/u,
+      "anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13]", null, false)
+  ];
   public static readonly macCallTimeoutMs: number = 10_000;
   public static readonly macStartupMarkers: readonly string[] = ["mac-start:entry", "mac-start:frameworks", "mac-start:appKit"];
   public static readonly macExitReadMs: number = 1000;
@@ -598,6 +605,8 @@ export class Resources {
   public static readonly macCaptureFolderName: string = "noldova-computer-use-captures";
   public static readonly macCaptureProgram: string = "/usr/sbin/screencapture";
   public static readonly macCodeSignParameters: readonly string[] = ["-d", "--verbose=2"];
+  public static readonly macCodeSignVerifyParameters: readonly string[] = ["--verify", "--ignore-resources"];
+  public static readonly macRequirementSpecials: RegExp = /["\\]/gu;
   public static readonly macCodeSignProgram: string = "/usr/bin/codesign";
   public static readonly maxCodeSignDetailsLength: number = 16_384;
   public static readonly macHeartbeatIntervalMs: number = 500;
@@ -1002,6 +1011,10 @@ export class Resources {
     return `The macOS input process couldn't be stopped: ${message}`;
   }
 
+  public static formatMacRequirement(requirement: string, authority: string): string {
+    return `-R=${requirement} and certificate leaf[subject.CN] = "${authority.replaceAll(Resources.macRequirementSpecials, t => `\\${t}`)}"`;
+  }
+
   public static formatMacCodeSignTimedOut(bundleName: string): string {
     return `codesign didn't read the signature of ${bundleName} in time, so the app shows no publisher.`;
   }
@@ -1089,6 +1102,10 @@ export class Resources {
 
   public static formatDescribeAppFailed(kind: string): string {
     return `Describing an app failed with ${kind}, so the apps service answered that it has no description.`;
+  }
+
+  public static formatPublisherFailed(kind: string): string {
+    return `Reading an app's publisher failed with ${kind}, so its request names none.`;
   }
 
   public static formatEndedAfterInput(kind: string): string {

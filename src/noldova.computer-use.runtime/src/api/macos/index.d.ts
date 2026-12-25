@@ -776,17 +776,48 @@ export interface IMacScreenCapturer {
 }
 
 /**
+ * Who signed an app, as a certificate the system trusts names it.
+ *
+ * @example
+ * ```ts
+ * import { AppSigner } from "@noldova/computer-use.runtime/macos";
+ *
+ * const signer = new AppSigner("Example Corp", false);
+ * console.log(signer.name, signer.isSystem);
+ * ```
+ */
+export declare class AppSigner {
+  /**
+   * Whether the system's own maker signed the app as a part of the system.
+   */
+  public readonly isSystem: boolean;
+
+  /**
+   * The publisher's name, or `App Store` for an app its store signed.
+   */
+  public readonly name: string;
+
+  /**
+   * Creates the signer.
+   *
+   * @param name The publisher's name.
+   * @param isSystem Whether the app is the system's own.
+   */
+  public constructor(name: string, isSystem: boolean);
+}
+
+/**
  * Reads who signed an app's bundle; a double of it drives the app backend's descriptions in tests.
  */
 export interface IMacSignatureReader {
   /**
-   * Reads the publisher the certificate that signed the bundle names.
+   * Reads the publisher the certificate that signed the bundle names, once the system trusts that certificate.
    *
    * @param bundlePath The app bundle's path.
    * @param signal Aborted when the call that asked is cancelled, which ends the read and rejects with the abort's reason.
-   * @returns The publisher's name, or `null` when the certificate names none or the bundle has none.
+   * @returns The signer, or `null` when the certificate names none, isn't trusted, or the bundle has none.
    */
-  readSignerAsync(bundlePath: string, signal: AbortSignal): Promise<string | null>;
+  readSignerAsync(bundlePath: string, signal: AbortSignal): Promise<AppSigner | null>;
 }
 
 /**
@@ -879,9 +910,9 @@ export declare class MacScreenCaptureProgram implements IMacScreenCapturer {
  * @example
  * ```ts
  * import type { IRuntimePartContext } from "@noldova/desktop.runtime";
- * import { MacCodeSignProgram } from "@noldova/computer-use.runtime/macos";
+ * import { type AppSigner, MacCodeSignProgram } from "@noldova/computer-use.runtime/macos";
  *
- * export async function readFinderSignerAsync(context: IRuntimePartContext): Promise<string | null> {
+ * export async function readFinderSignerAsync(context: IRuntimePartContext): Promise<AppSigner | null> {
  *   const signatures = new MacCodeSignProgram(context, "/usr/bin/codesign", [], 10_000);
  *   return await signatures.readSignerAsync("/System/Library/CoreServices/Finder.app", AbortSignal.timeout(10_000));
  * }
@@ -893,7 +924,7 @@ export declare class MacCodeSignProgram implements IMacSignatureReader {
    *
    * @param starter Starts the program, as the runtime part's context does.
    * @param program The program to run, such as `/usr/bin/codesign`.
-   * @param parameters Parameters that go before the read's own: `-d`, `--verbose=2` and the bundle's path.
+   * @param parameters Parameters that go before the read's own: `-d`, `--verbose=2` and the bundle's path, then those of the certificate's check.
    * @param timeoutMs How long a read may take before the bundle counts as having no signer.
    */
   public constructor(starter: IProgramStarter, program: string, parameters: readonly string[], timeoutMs: number);
@@ -901,7 +932,7 @@ export declare class MacCodeSignProgram implements IMacSignatureReader {
   /**
    * {@inheritDoc IMacSignatureReader.readSignerAsync}
    */
-  public readSignerAsync(bundlePath: string, signal: AbortSignal): Promise<string | null>;
+  public readSignerAsync(bundlePath: string, signal: AbortSignal): Promise<AppSigner | null>;
 }
 
 /**

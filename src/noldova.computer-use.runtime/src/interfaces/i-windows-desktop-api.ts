@@ -16,6 +16,7 @@ import type { IWindowsImageJson } from "./i-windows-image-json.ts";
 import type { IWindowsOutcomeJson } from "./i-windows-outcome-json.ts";
 import type { IWindowsPointJson } from "./i-windows-point-json.ts";
 import type { IWindowsProgramJson } from "./i-windows-program-json.ts";
+import type { IWindowsSignerJson } from "./i-windows-signer-json.ts";
 import type { IWindowsTargetJson } from "./i-windows-target-json.ts";
 import type { IWindowsWindowJson } from "./i-windows-window-json.ts";
 import type { IWindowsWindowListJson } from "./i-windows-window-list-json.ts";
@@ -39,6 +40,7 @@ export interface IWindowsDesktopApi {
   hideBorder(): void;
   listAppPaths(): IWindowsAppPathsJson;
   describeProgram(programPath: string): IWindowsProgramJson;
+  readProgramSigner(programPath: string): Promise<IWindowsSignerJson | null>;
   readProgramIcon(programPath: string, size: number): IWindowsImageJson | null;
   readControls(target: IWindowsTargetJson, underHandle: string | null, timeoutMs: number): Promise<IWindowsControlTreeJson>;
   findControl(target: IWindowsTargetJson, handle: string, timeoutMs: number): Promise<IWindowsControlSpotJson | null>;

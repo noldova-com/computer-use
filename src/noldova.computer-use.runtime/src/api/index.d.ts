@@ -1023,13 +1023,18 @@ export declare class AppDescription {
   public readonly identity: AppIdentity;
 
   /**
+   * Whether the app is a part of the system, signed by the system's own maker; `false` when its signature couldn't be read.
+   */
+  public readonly isSystem: boolean;
+
+  /**
    * The app's name, for the person's eyes; never for a decision.
    */
   public readonly name: string;
 
   /**
-   * The app's publisher, as the certificate that signed it names it, or `null` when it isn't signed, its certificate names no
-   * publisher, such as the App Store's on macOS, the signer couldn't be read, or the platform reads none.
+   * The app's publisher, as the certificate that signed it names it, `App Store` or `Microsoft Store` for one its store
+   * published without that name, or `null` when it isn't signed, the system doesn't trust its certificate, or the signer couldn't be read.
    */
   public readonly publisher: string | null;
 
@@ -1040,9 +1045,10 @@ export declare class AppDescription {
    * @param name The app's name, not blank.
    * @param publisher The publisher's name, not blank, or `null` for none.
    * @param icon The icon as a PNG, or `null` for none.
+   * @param isSystem Whether the app is a part of the system; `false` when left out.
    * @throws {ArgumentOutOfRangeException} When the name or the publisher is blank.
    */
-  public constructor(identity: AppIdentity, name: string, publisher: string | null, icon: Uint8Array | null);
+  public constructor(identity: AppIdentity, name: string, publisher: string | null, icon: Uint8Array | null, isSystem?: boolean);
 }
 
 /**

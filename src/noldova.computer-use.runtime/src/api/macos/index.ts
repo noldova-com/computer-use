@@ -34,6 +34,7 @@ export { PngTruncatedException } from "../../exceptions/png-truncated.exception.
 export type { IMacScreenCapturer } from "../../interfaces/i-mac-screen-capturer.ts";
 export type { IMacScriptChannel } from "../../interfaces/i-mac-script-channel.ts";
 export type { IMacSignatureReader } from "../../interfaces/i-mac-signature-reader.ts";
+export { AppSigner } from "../../models/backend/app-signer.ts";
 export { MacScriptProgress } from "../../models/mac-script-progress.ts";
 export { MacStartupProgress } from "../../models/mac-startup-progress.ts";
 export { MacBackend } from "../../services/mac-backend.ts";

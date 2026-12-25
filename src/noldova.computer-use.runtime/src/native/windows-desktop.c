@@ -28,6 +28,9 @@
 #include <wincrypt.h>
 #include <softpub.h>
 #include <wintrust.h>
+#include <mscat.h>
+#include <bcrypt.h>
+#include <appmodel.h>
 #include <shellapi.h>
 #include <shlobj.h>
 
@@ -53,6 +56,7 @@
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "onecoreuap.lib")
 
 #define ERROR_CODE "ERR_WINDOWS_DESKTOP"
 #define MAX_IMAGE_PATH 1024
@@ -76,6 +80,7 @@
 #define MAX_APP_PATHS 1024
 #define MAX_KEY_NAME 256
 #define MAX_PROGRAM_TEXT 256
+#define MAX_FILE_HASH 64
 #define MAX_ICON_SIDE 1024
 #define VERSION_QUERY_LENGTH 64
 #define APP_PATHS_KEY L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths"
@@ -2372,34 +2377,212 @@ static BOOL read_description(const WCHAR *path, WCHAR *text, size_t capacity) {
   return read;
 }
 
-static BOOL read_signer(const WCHAR *path, WCHAR *text, DWORD capacity) {
-  WINTRUST_FILE_INFO file;
-  WINTRUST_DATA trust;
+static BOOL is_windows_component(PCCERT_CHAIN_CONTEXT chain, PCCERT_CONTEXT certificate) {
+  CERT_CHAIN_POLICY_PARA policy;
+  CERT_CHAIN_POLICY_STATUS status;
+  CERT_ENHKEY_USAGE *usage;
+  DWORD size = 0;
+  DWORD index;
+  BOOL is_component = FALSE;
+  if (chain == NULL || !CertGetEnhancedKeyUsage(certificate, CERT_FIND_EXT_ONLY_ENHKEY_USAGE_FLAG, NULL, &size) || size == 0)
+    return FALSE;
+  usage = (CERT_ENHKEY_USAGE *)malloc(size);
+  if (usage == NULL)
+    return FALSE;
+  if (CertGetEnhancedKeyUsage(certificate, CERT_FIND_EXT_ONLY_ENHKEY_USAGE_FLAG, usage, &size)) {
+    for (index = 0; !is_component && index < usage->cUsageIdentifier; index++)
+      is_component = strcmp(usage->rgpszUsageIdentifier[index], szOID_NT5_CRYPTO) == 0;
+  }
+  free(usage);
+  if (!is_component)
+    return FALSE;
+  ZeroMemory(&policy, sizeof policy);
+  policy.cbSize = sizeof policy;
+  ZeroMemory(&status, sizeof status);
+  status.cbSize = sizeof status;
+  return CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_MICROSOFT_ROOT, chain, &policy, &status) && status.dwError == 0;
+}
+
+static BOOL verify_signer(WINTRUST_DATA *trust, WCHAR *text, DWORD capacity, BOOL *is_system) {
   GUID action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
   CRYPT_PROVIDER_DATA *provider;
   CRYPT_PROVIDER_SGNR *signer;
   CRYPT_PROVIDER_CERT *certificate;
   BOOL read = FALSE;
+  trust->cbStruct = sizeof *trust;
+  trust->dwUIChoice = WTD_UI_NONE;
+  trust->fdwRevocationChecks = WTD_REVOKE_NONE;
+  trust->dwStateAction = WTD_STATEACTION_VERIFY;
+  trust->dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL;
+  if (WinVerifyTrust((HWND)INVALID_HANDLE_VALUE, &action, trust) == ERROR_SUCCESS) {
+    provider = WTHelperProvDataFromStateData(trust->hWVTStateData);
+    signer = provider != NULL ? WTHelperGetProvSignerFromChain(provider, 0, FALSE, 0) : NULL;
+    certificate = signer != NULL ? WTHelperGetProvCertFromChain(signer, 0) : NULL;
+    read = certificate != NULL && CertGetNameStringW(certificate->pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, NULL, text, capacity) > 1;
+    if (read && is_system != NULL)
+      *is_system = is_windows_component(signer->pChainContext, certificate->pCert);
+  }
+  trust->dwStateAction = WTD_STATEACTION_CLOSE;
+  WinVerifyTrust((HWND)INVALID_HANDLE_VALUE, &action, trust);
+  return read;
+}
+
+static BOOL read_signer(const WCHAR *path, WCHAR *text, DWORD capacity, BOOL *is_system) {
+  WINTRUST_FILE_INFO file;
+  WINTRUST_DATA trust;
   ZeroMemory(&file, sizeof file);
   file.cbStruct = sizeof file;
   file.pcwszFilePath = path;
   ZeroMemory(&trust, sizeof trust);
-  trust.cbStruct = sizeof trust;
-  trust.dwUIChoice = WTD_UI_NONE;
-  trust.fdwRevocationChecks = WTD_REVOKE_NONE;
   trust.dwUnionChoice = WTD_CHOICE_FILE;
   trust.pFile = &file;
-  trust.dwStateAction = WTD_STATEACTION_VERIFY;
-  trust.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL;
-  if (WinVerifyTrust((HWND)INVALID_HANDLE_VALUE, &action, &trust) == ERROR_SUCCESS) {
-    provider = WTHelperProvDataFromStateData(trust.hWVTStateData);
-    signer = provider != NULL ? WTHelperGetProvSignerFromChain(provider, 0, FALSE, 0) : NULL;
-    certificate = signer != NULL ? WTHelperGetProvCertFromChain(signer, 0) : NULL;
-    read = certificate != NULL && CertGetNameStringW(certificate->pCert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, NULL, text, capacity) > 1;
+  return verify_signer(&trust, text, capacity, is_system);
+}
+
+static BOOL read_catalog_signer(const WCHAR *path, WCHAR *text, DWORD capacity, BOOL *is_system) {
+  GUID subsystem = DRIVER_ACTION_VERIFY;
+  HCATADMIN admin = NULL;
+  HCATINFO previous = NULL;
+  HCATINFO catalog;
+  CATALOG_INFO found;
+  WINTRUST_CATALOG_INFO member;
+  WINTRUST_DATA trust;
+  BYTE hash[MAX_FILE_HASH];
+  WCHAR tag[MAX_FILE_HASH * 2 + 1];
+  DWORD size = sizeof hash;
+  DWORD index;
+  BOOL read = FALSE;
+  HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+  if (file == INVALID_HANDLE_VALUE)
+    return FALSE;
+  if (!CryptCATAdminAcquireContext2(&admin, &subsystem, BCRYPT_SHA256_ALGORITHM, NULL, 0)) {
+    CloseHandle(file);
+    return FALSE;
   }
-  trust.dwStateAction = WTD_STATEACTION_CLOSE;
-  WinVerifyTrust((HWND)INVALID_HANDLE_VALUE, &action, &trust);
+  if (CryptCATAdminCalcHashFromFileHandle2(admin, file, &size, hash, 0)) {
+    for (index = 0; index < size; index++)
+      swprintf_s(tag + index * 2, 3, L"%02X", hash[index]);
+    while (!read && (catalog = CryptCATAdminEnumCatalogFromHash(admin, hash, size, 0, &previous)) != NULL) {
+      previous = catalog;
+      ZeroMemory(&found, sizeof found);
+      found.cbStruct = sizeof found;
+      if (!CryptCATCatalogInfoFromContext(catalog, &found, 0))
+        continue;
+      ZeroMemory(&member, sizeof member);
+      member.cbStruct = sizeof member;
+      member.pcwszCatalogFilePath = found.wszCatalogFile;
+      member.pcwszMemberTag = tag;
+      member.pcwszMemberFilePath = path;
+      member.hMemberFile = file;
+      member.pbCalculatedFileHash = hash;
+      member.cbCalculatedFileHash = size;
+      member.hCatAdmin = admin;
+      ZeroMemory(&trust, sizeof trust);
+      trust.dwUnionChoice = WTD_CHOICE_CATALOG;
+      trust.pCatalog = &member;
+      read = verify_signer(&trust, text, capacity, is_system);
+    }
+    if (read)
+      CryptCATAdminReleaseCatalogContext(admin, previous, 0);
+  }
+  CryptCATAdminReleaseContext(admin, 0);
+  CloseHandle(file);
   return read;
+}
+
+static BOOL is_store_program(const WCHAR *path) {
+  static const WCHAR folder[] = L"\\WindowsApps\\";
+  const size_t folder_length = sizeof folder / sizeof folder[0] - 1;
+  const WCHAR *start = path;
+  const WCHAR *end;
+  WCHAR name[PACKAGE_FULL_NAME_MAX_LENGTH + 1];
+  WCHAR root[MAX_IMAGE_PATH];
+  UINT32 root_length = MAX_IMAGE_PATH;
+  PackageOrigin origin = PackageOrigin_Unknown;
+  while (*start != L'\0' && _wcsnicmp(start, folder, folder_length) != 0)
+    start++;
+  if (*start == L'\0')
+    return FALSE;
+  start += folder_length;
+  end = wcschr(start, L'\\');
+  if (end == NULL || end == start || end - start > PACKAGE_FULL_NAME_MAX_LENGTH)
+    return FALSE;
+  wcsncpy_s(name, PACKAGE_FULL_NAME_MAX_LENGTH + 1, start, (size_t)(end - start));
+  if (GetStagedPackageOrigin(name, &origin) != ERROR_SUCCESS || origin != PackageOrigin_Store)
+    return FALSE;
+  return GetStagedPackagePathByFullName(name, &root_length, root) == ERROR_SUCCESS && wcslen(root) == (size_t)(end - path) && _wcsnicmp(path, root, (size_t)(end - path)) == 0;
+}
+
+typedef struct {
+  napi_async_work work;
+  napi_deferred deferred;
+  WCHAR path[MAX_IMAGE_PATH];
+  WCHAR name[MAX_PROGRAM_TEXT];
+  BOOL has_name;
+  BOOL is_system;
+} signer_request;
+
+static void execute_signer(napi_env env, void *data) {
+  signer_request *request = (signer_request *)data;
+  (void)env;
+  request->has_name = read_signer(request->path, request->name, MAX_PROGRAM_TEXT, &request->is_system)
+    || read_catalog_signer(request->path, request->name, MAX_PROGRAM_TEXT, &request->is_system)
+    || (is_store_program(request->path) && wcscpy_s(request->name, MAX_PROGRAM_TEXT, L"Microsoft Store") == 0);
+}
+
+static void complete_signer(napi_env env, napi_status status, void *data) {
+  signer_request *request = (signer_request *)data;
+  napi_value answer = NULL;
+  if (status == napi_ok)
+    status = request->has_name ? napi_create_object(env, &answer) : napi_get_null(env, &answer);
+  if (status == napi_ok && request->has_name)
+    status = set_text(env, answer, "name", request->name, NAPI_AUTO_LENGTH);
+  if (status == napi_ok && request->has_name)
+    status = set_boolean(env, answer, "isSystem", request->is_system);
+  if (status == napi_ok)
+    napi_resolve_deferred(env, request->deferred, answer);
+  else
+    reject_error(env, request->deferred, "The program's signer couldn't be handed over.");
+  napi_delete_async_work(env, request->work);
+  free(request);
+}
+
+static napi_value read_program_signer(napi_env env, napi_callback_info info) {
+  napi_value argument;
+  napi_value resource_name;
+  napi_value promise;
+  signer_request *request;
+  size_t length = 0;
+  if (read_arguments(env, info, 1, &argument) == NULL)
+    return NULL;
+  request = (signer_request *)calloc(1, sizeof *request);
+  if (request == NULL) {
+    napi_throw_error(env, ERROR_CODE, "The program's signer couldn't be read, since memory ran out.");
+    return NULL;
+  }
+  if (napi_get_value_string_utf16(env, argument, (char16_t *)request->path, MAX_IMAGE_PATH, &length) != napi_ok) {
+    free(request);
+    throw_pending(env);
+    return NULL;
+  }
+  if (length == 0 || length >= MAX_IMAGE_PATH - 1) {
+    free(request);
+    napi_throw_range_error(env, ERROR_CODE, "The program path is empty or too long.");
+    return NULL;
+  }
+  if (napi_create_string_utf8(env, "readProgramSigner", NAPI_AUTO_LENGTH, &resource_name) != napi_ok
+      || napi_create_async_work(env, NULL, resource_name, execute_signer, complete_signer, request, &request->work) != napi_ok) {
+    free(request);
+    throw_pending(env);
+    return NULL;
+  }
+  if (napi_create_promise(env, &request->deferred, &promise) != napi_ok || napi_queue_async_work(env, request->work) != napi_ok) {
+    napi_delete_async_work(env, request->work);
+    free(request);
+    throw_pending(env);
+    return NULL;
+  }
+  return promise;
 }
 
 static napi_value describe_program(napi_env env, napi_callback_info info) {
@@ -2417,7 +2600,7 @@ static napi_value describe_program(napi_env env, napi_callback_info info) {
   }
   CHECK(env, napi_create_object(env, &result));
   CHECK(env, read_description(path, text, MAX_PROGRAM_TEXT) ? set_text(env, result, "description", text, NAPI_AUTO_LENGTH) : set_null(env, result, "description"));
-  CHECK(env, read_signer(path, text, MAX_PROGRAM_TEXT) ? set_text(env, result, "signer", text, NAPI_AUTO_LENGTH) : set_null(env, result, "signer"));
+  CHECK(env, read_signer(path, text, MAX_PROGRAM_TEXT, NULL) ? set_text(env, result, "signer", text, NAPI_AUTO_LENGTH) : set_null(env, result, "signer"));
   return result;
 }
 
@@ -3594,6 +3777,7 @@ NAPI_MODULE_INIT() {
     { "hideBorder", NULL, hide_border, NULL, NULL, NULL, napi_enumerable, NULL },
     { "listAppPaths", NULL, list_app_paths, NULL, NULL, NULL, napi_enumerable, NULL },
     { "describeProgram", NULL, describe_program, NULL, NULL, NULL, napi_enumerable, NULL },
+    { "readProgramSigner", NULL, read_program_signer, NULL, NULL, NULL, napi_enumerable, NULL },
     { "readProgramIcon", NULL, read_program_icon, NULL, NULL, NULL, napi_enumerable, NULL },
     { "readControls", NULL, read_controls, NULL, NULL, NULL, napi_enumerable, NULL },
     { "findControl", NULL, find_control, NULL, NULL, NULL, napi_enumerable, NULL },

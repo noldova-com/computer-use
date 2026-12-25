@@ -451,7 +451,7 @@ describe("the macOS backend on the desktop", { skip: process.platform !== "darwi
 
     assert.ok(app !== null, "Finder wasn't described.");
     assert.equal(app.name, "Finder");
-    assert.equal(app.publisher, "Apple");
+    assert.deepEqual([app.publisher, app.isSystem], ["Apple", true]);
     assert.ok(app.icon !== null, "Finder's icon wasn't read.");
     const icon = PngImage.readSystem(app.icon);
     assert.deepEqual([icon.width, icon.height, icon.channels], [64, 64, 4]);

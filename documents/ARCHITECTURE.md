@@ -127,7 +127,7 @@ The module's own text, such as a screenshot's frame, names no origin.
 | Tool | Arguments | Risk | Permission point | Refused when |
 |---|---|---|---|---|
 | `computer_list_apps` | none | low | none | never |
-| `computer_request_apps` | `apps: string[]`, `reason: string` | medium; high for a broad-reach app | `computer-use.controlApp`, one request per app, subject the app; details: name, identity, publisher, tier, and a warning for a broad-reach app | the app is never grantable, or isn't running or installed |
+| `computer_request_apps` | `apps: string[]`, `reason: string` | medium; high for a broad-reach app | `computer-use.controlApp`, one request per app, subject the app; details: name, identity, publisher unless the app is the system's own, tier, and a warning for a broad-reach app | the app is never grantable, or isn't running or installed |
 | `computer_list_displays` | none | low | none | never |
 | `computer_screenshot` | `display?: string`, `scale?: number` (0.1–1) | low | none | never; it masks every app the session isn't granted |
 | `computer_zoom` | `region: [x0, y0, x1, y1]`, `scale?: number` (0.1–1) | low | none | the session has no frame yet, or the region is outside it |
@@ -488,11 +488,30 @@ Its `describeAsync(identity, signal)` takes the app's identity as text, the subj
 Finding it is another matter: `getService(name, AppsService)` checks the service against `AppsService` as a value, so a module that calls it imports the runtime package's class.
 Noldova Desktop's optional dependencies settle the lookup: a module names computer use among them, so a computer use that fails to activate never blocks it, and finds the service with `findService` and a type guard of its own, importing `AppsService` as a type only.
 It describes one app at a time, since on macOS the descriptions share the input process's channel with every other call and can't be stopped once sent: the next description waits for the backend's read to end, even when the caller's answer came at the time limit, so descriptions never stack up in the channel ahead of the agent's input. Each description's 5 seconds start at its turn; a call whose caller ends it while it waits leaves at once, never read.
-- **Windows:** the name is the program file's description, or the file's name without one, and the publisher its signer, as in the app list; the addon draws the program's icon at the size asked through `SHDefExtractIconW`, taking the alpha from the icon's mask when its colours have none.
+- **Windows:** the name is the program file's description, or the file's name without one, and the addon draws the program's icon at the size asked through `SHDefExtractIconW`, taking the alpha from the icon's mask when its colours have none.
+  The publisher is the signer Windows verifies at that moment, read by the addon away from the runtime's thread, so a long read never holds another call and ends with its caller's.
+  - A signature in the file gives its certificate's name.
+  - A file without one, as most of Windows' own programs are, is looked up by its hash in the system's catalogs, which name the signer too.
+  - A certificate made for Windows' own parts, whose chain Microsoft's root confirms, marks the app as the system's own.
+  - A program without a signature in a package the store installed gives "Microsoft Store".
+  - A file that was changed after it was signed, or whose signer can't be read, gives no publisher.
+
+  The app list reads only the signature in the file, so there Windows' own programs mostly have no publisher.
 - **macOS:** the input process finds the app by its bundle identifier through Launch Services, or, when Launch Services doesn't find the identity, which holds the identifier in lowercase, among the apps the app list reads, without case; it names the app as the app list does, and draws the icon `NSWorkspace` gives the bundle into a bitmap of the size asked.
-  The publisher comes from the bundle's signing certificate, the first authority `codesign -d --verbose=2` writes, started through the runtime part's context: a Developer ID certificate's publisher without its team's identifier, or "Apple" for Apple's own apps, whose certificate is "Software Signing". Any other certificate names none: the App Store's, "Apple Mac OS Application Signing", and TestFlight's sign other publishers' apps, so their name isn't the publisher's. An ad hoc signed or unsigned bundle, or one whose signature can't be read, has none either. The app list names no publisher, since reading every bundle's signature would hold it.
+  The publisher comes from the bundle's signing certificate, the first authority `codesign -d --verbose=2` writes, started through the runtime part's context.
+  That text only shows what the signature says, so a second run, `codesign --verify` with a requirement, confirms that the system trusts a certificate of that kind and name before anything is shown.
+  - A Developer ID certificate gives its publisher's name without the team's identifier.
+  - Apple's own certificate, "Software Signing" or "macOS Software Signing", gives "Apple" and marks the app as the system's own.
+  - The App Store's certificate, "Apple Mac OS Application Signing", gives "App Store", since it signs other publishers' apps and doesn't name them.
+  - Any other certificate, such as TestFlight's, an ad hoc or missing signature, and one that can't be read or confirmed give no publisher.
+
+  The app list names no publisher, since reading every bundle's signature would hold it.
 - An icon that can't be read leaves the description without one.
 - While the preview setting is off, or on a platform `module.json` doesn't name, the module is off and the base offers no apps service. When no app has the identity, when the backend fails, or after 5 seconds, it gives no description, and it logs nothing about the app, as an app the person uses is theirs.
+
+A request to control an app reads its publisher from the same description, for at most 3 seconds.
+When the read fails or takes longer, the request names "none", also when the app list named a publisher, so a signature never holds up the person's question.
+Only an app whose signature was read and confirmed as the system's own leaves the publisher out.
 
 ### Stop and resume
 

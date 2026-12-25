@@ -19,7 +19,8 @@ describe("the PNG encoder", () => {
   it("describes a program by its file's description and signer, with its icon as an RGBA PNG at the size asked", async () => {
     const { api, backend } = WindowsBackendHarness.start();
     const program = new AppIdentity(WindowsBackendHarness.fixture("complete-addon.cjs"));
-    api.programs = new Map([[program.id, { description: " Notes ", signer: " Example Corp " }]]);
+    api.programs = new Map([[program.id, { description: " Notes ", signer: null }]]);
+    api.signers = new Map([[program.id, { name: " Example Corp ", isSystem: false }]]);
     api.icons = new Map([[program.id, { width: 2, height: 1, bgra: new Uint8Array([255, 0, 0, 255, 0, 0, 255, 128]).buffer }]]);
 
     const app = await backend.apps.describeAppAsync(program, 64, HangGuard.signal());

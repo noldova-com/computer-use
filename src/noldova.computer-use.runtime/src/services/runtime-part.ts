@@ -34,6 +34,7 @@ import { ListDisplaysTool } from "./list-displays-tool.ts";
 import { MacBackend } from "./mac-backend.ts";
 import { MoveTool } from "./move-tool.ts";
 import { PngEncoder } from "./png-encoder.ts";
+import { PublisherReader } from "./publisher-reader.ts";
 import { ReadWindowTool } from "./read-window-tool.ts";
 import { RememberedGrants } from "./remembered-grants.ts";
 import { RequestAppsTool } from "./request-apps-tool.ts";
@@ -93,9 +94,10 @@ export class RuntimePart implements IRuntimePart {
         return {};
       }
     });
-    context.publishService(Resources.appsServiceName, new AppsService(() => this.apps, t => context.log.write(t)));
+    const apps = new AppsService(() => this.apps, t => context.log.write(t));
+    context.publishService(Resources.appsServiceName, apps);
     try {
-      await this.startAsync(context);
+      await this.startAsync(context, apps);
     } catch (error) {
       await this.endAsync();
       throw error;
@@ -110,7 +112,7 @@ export class RuntimePart implements IRuntimePart {
     return platform === Resources.windowsPlatform ? WindowsBackend.load() : MacBackend.load(starter);
   }
 
-  private async startAsync(context: IRuntimePartContext): Promise<void> {
+  private async startAsync(context: IRuntimePartContext, apps: AppsService): Promise<void> {
     const backend = this.loadBackend(context);
     if (backend instanceof MacBackend) {
       this.macBackend = backend;
@@ -138,7 +140,7 @@ export class RuntimePart implements IRuntimePart {
 
     register(ListDisplaysTool.descriptor, new ListDisplaysTool(backend.displays));
     register(ListAppsTool.descriptor, new ListAppsTool(backend.apps, policy, record));
-    register(RequestAppsTool.descriptor, new RequestAppsTool(backend.apps, policy, record));
+    register(RequestAppsTool.descriptor, new RequestAppsTool(backend.apps, policy, record, new PublisherReader(apps, t => context.log.write(t))));
     register(ScreenshotTool.descriptor, new ScreenshotTool(imager, frames));
     register(ZoomTool.descriptor, new ZoomTool(imager, frames));
 

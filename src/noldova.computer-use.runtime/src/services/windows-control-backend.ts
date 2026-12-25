@@ -21,6 +21,7 @@ import type { InputTarget } from "../models/backend/input-target.ts";
 import { Resources } from "../resources.ts";
 import { BackendAnswers } from "./backend-answers.ts";
 import { ControlBounds } from "./control-bounds.ts";
+import { NativeAnswers } from "./native-answers.ts";
 
 export class WindowsControlBackend implements IControlBackend {
   private static readonly ROLES: ReadonlyMap<number, ControlRole> = new Map<number, ControlRole>([
@@ -62,7 +63,7 @@ export class WindowsControlBackend implements IControlBackend {
 
   public async readControlsAsync(target: InputTarget, underHandle: string | null, signal: AbortSignal): Promise<ControlTree> {
     signal.throwIfAborted();
-    const tree = await WindowsControlBackend.answerAsync(this.api.readControls(WindowsControlBackend.toTarget(target), underHandle, Resources.controlReadTimeoutMs), signal);
+    const tree = await NativeAnswers.untilEndedAsync(this.api.readControls(WindowsControlBackend.toTarget(target), underHandle, Resources.controlReadTimeoutMs), signal);
     const bounds = new ControlBounds();
     const answer = Resources.windowsReadControlsAnswer;
     const controls = tree.controls.map(t => BackendAnswers.read(answer, t, () => new ControlInfo(t.handle, t.parentHandle, AppIdentity.ofWindowsPath(t.imagePath),
@@ -73,7 +74,7 @@ export class WindowsControlBackend implements IControlBackend {
 
   public async findControlAsync(target: InputTarget, handle: string, signal: AbortSignal): Promise<ControlSpot | null> {
     signal.throwIfAborted();
-    const spot = await WindowsControlBackend.answerAsync(this.api.findControl(WindowsControlBackend.toTarget(target), handle, Resources.controlSearchTimeoutMs), signal);
+    const spot = await NativeAnswers.untilEndedAsync(this.api.findControl(WindowsControlBackend.toTarget(target), handle, Resources.controlSearchTimeoutMs), signal);
     if (spot === null)
       return null;
 
@@ -84,18 +85,7 @@ export class WindowsControlBackend implements IControlBackend {
   public async isControlAtAsync(target: InputTarget, handle: string, at: DesktopPoint, signal: AbortSignal): Promise<boolean> {
     signal.throwIfAborted();
 
-    return await WindowsControlBackend.answerAsync(this.api.hitsControl(WindowsControlBackend.toTarget(target), handle, at.x, at.y, Resources.controlSearchTimeoutMs), signal);
-  }
-
-  private static async answerAsync<T>(call: Promise<T>, signal: AbortSignal): Promise<T> {
-    const ended = Promise.withResolvers<never>();
-    const end = (): void => ended.reject(signal.reason);
-    signal.addEventListener("abort", end, { once: true });
-    try {
-      return await Promise.race([call, ended.promise]);
-    } finally {
-      signal.removeEventListener("abort", end);
-    }
+    return await NativeAnswers.untilEndedAsync(this.api.hitsControl(WindowsControlBackend.toTarget(target), handle, at.x, at.y, Resources.controlSearchTimeoutMs), signal);
   }
 
   private static roleOf(controlType: number): ControlRole {

@@ -101,6 +101,57 @@ describe("the Windows backend's apps", () => {
     assert.deepEqual([app?.name, app?.publisher, app?.icon], ["complete-addon", null, null]);
   });
 
+  it("describes a program by the signer Windows verifies at that moment, and marks the system's own", async () => {
+    const { api, backend } = WindowsBackendHarness.start();
+    const program = new AppIdentity(WindowsBackendHarness.fixture("complete-addon.cjs"));
+    api.programs = new Map([[program.id, { description: "Notes", signer: "Earlier Corp" }]]);
+
+    const unsigned = await backend.apps.describeAppAsync(program, 64, HangGuard.signal());
+    api.signers = new Map([[program.id, { name: "Example System", isSystem: true }]]);
+    const system = await backend.apps.describeAppAsync(program, 64, HangGuard.signal());
+
+    assert.deepEqual([unsigned, system].map(t => [t?.publisher, t?.isSystem]), [[null, false], ["Example System", true]]);
+    assert.deepEqual(api.named("readProgramSigner"), [[program.id], [program.id]]);
+  });
+
+  it("describes a program without a publisher when its signer can't be read", async () => {
+    const { api, backend } = WindowsBackendHarness.start();
+    const program = new AppIdentity(WindowsBackendHarness.fixture("complete-addon.cjs"));
+    api.readProgramSigner = () => Promise.reject(WindowsBackendHarness.addonFailure("The signer couldn't be read."));
+
+    const app = await backend.apps.describeAppAsync(program, 64, HangGuard.signal());
+
+    assert.deepEqual([app?.name, app?.publisher, app?.isSystem], ["complete-addon", null, false]);
+  });
+
+  it("fails a description when reading its signer fails other than as the addon", async () => {
+    const { api, backend } = WindowsBackendHarness.start();
+    const failure = new RangeError("The program's path broke.");
+    api.readProgramSigner = () => Promise.reject(failure);
+
+    await assert.rejects(backend.apps.describeAppAsync(new AppIdentity(WindowsBackendHarness.fixture("complete-addon.cjs")), 64, HangGuard.signal()), (error: unknown) => error === failure);
+  });
+
+  it("ends a description with its call while the signer is still read", async () => {
+    const { api, backend } = WindowsBackendHarness.start();
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    const { promise: reached, resolve: reach } = Promise.withResolvers<void>();
+    api.readProgramSigner = async () => {
+      reach();
+      await held;
+
+      return null;
+    };
+    const controller = new AbortController();
+
+    const describing = backend.apps.describeAppAsync(new AppIdentity(WindowsBackendHarness.fixture("complete-addon.cjs")), 64, controller.signal);
+    await reached;
+    controller.abort();
+
+    await assert.rejects(describing, { name: "AbortError" });
+    release();
+  });
+
   it("describes a program without an icon when its icon can't be read", async () => {
     const { api, backend } = WindowsBackendHarness.start();
     const program = new AppIdentity(WindowsBackendHarness.fixture("complete-addon.cjs"));

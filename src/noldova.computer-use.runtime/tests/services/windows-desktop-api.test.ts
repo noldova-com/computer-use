@@ -51,7 +51,7 @@ describe("the Windows backend's addon", () => {
     assert.equal(stack.windows.length, 1);
     assert.deepEqual(pointer, new DesktopPoint(1, 2));
     assert.deepEqual(apps.map(t => [t.name, t.publisher]), [["Notes", "Example"]]);
-    assert.deepEqual([described?.name, described?.publisher, described?.icon], ["Notes", "Example", null]);
+    assert.deepEqual([described?.name, described?.publisher, described?.icon], ["Notes", "Example Corp", null]);
     assert.deepEqual([tree.controls, spot, isAt], [[], null, false]);
   });
 

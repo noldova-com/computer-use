@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it, mock } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { MacCodeSignProgram } from "@noldova/computer-use.runtime/macos";
+import { AppSigner, MacCodeSignProgram } from "@noldova/computer-use.runtime/macos";
 
 import { ProgramStarts } from "./program-starts.fixture.ts";
 
@@ -32,6 +32,6 @@ describe("BoundedText", () => {
     assert.deepEqual(await Promise.all([
       reader.readSignerAsync("/Applications/AtLimit.app", new AbortController().signal),
       reader.readSignerAsync("/Applications/OverLimit.app", new AbortController().signal)
-    ]), ["Example Corp", null]);
+    ]), [new AppSigner("Example Corp", false), null]);
   });
 });

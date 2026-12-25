@@ -180,6 +180,22 @@ describe("the Windows backend on the desktop", { skip: process.platform !== "win
     assert.equal(await backend.apps.describeAppAsync(AppIdentity.ofWindowsPath(path.join(path.dirname(process.execPath), "absent.exe")), 64, AbortSignal.timeout(TIMEOUT_MS)), null);
   });
 
+  it("names who published a program, from its file or the system's catalogs, and nobody for a changed copy of it", async t => {
+    const command = path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "cmd.exe");
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "signer-"));
+    t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+    const changed = path.join(folder, "cmd.exe");
+    fs.writeFileSync(changed, Buffer.concat([fs.readFileSync(command), Buffer.from([0])]));
+
+    const read = [];
+    for (const program of [process.execPath, command, changed]) {
+      const app = await backend.apps.describeAppAsync(AppIdentity.ofWindowsPath(program), 64, AbortSignal.timeout(TIMEOUT_MS));
+      read.push([app?.publisher, app?.isSystem]);
+    }
+
+    assert.deepEqual(read, [["OpenJS Foundation", false], ["Microsoft Windows", true], [null, false]]);
+  });
+
   it("reads the test window in front, not elevated", async () => {
     const front = await session.frontAsync();
 

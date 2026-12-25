@@ -29,6 +29,7 @@ module.exports = {
   hideBorder: () => undefined,
   listAppPaths: () => ({ host: "C:\\Apps\\Host.exe", running: [window.imagePath], installed: [] }),
   describeProgram: () => ({ description: "Notes", signer: "Example" }),
+  readProgramSigner: async () => ({ name: "Example Corp", isSystem: false }),
   readProgramIcon: () => null,
   readControls: async () => ({ controls: [], leftOut: 0, timedOut: false }),
   findControl: async () => null,
