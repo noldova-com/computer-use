@@ -362,13 +362,17 @@ export class MacTestWindow {
   private async endAsync(timeoutMs: number): Promise<boolean> {
     if (fs.existsSync(this.folder))
       fs.writeFileSync(this.closeFile, "");
-    const hasClosed = this.ready === null ? await this.endUnreadyAsync(timeoutMs) : await this.exitAsync(timeoutMs);
-    this.isCloseReported ||= this.readLines().includes(MacTestWindow.CLOSED);
-    if (!hasClosed && this.ready !== null)
-      process.kill(this.ready.processId);
-    fs.rmSync(this.folder, { recursive: true, force: true });
+    try {
+      const hasClosed = this.ready === null ? await this.endUnreadyAsync(timeoutMs) : await this.exitAsync(timeoutMs);
+      if (hasClosed)
+        this.isCloseReported ||= this.readLines().includes(MacTestWindow.CLOSED);
+      else if (this.ready !== null)
+        process.kill(this.ready.processId);
 
-    return hasClosed;
+      return hasClosed;
+    } finally {
+      fs.rmSync(this.folder, { recursive: true, force: true });
+    }
   }
 
   private async endUnreadyAsync(timeoutMs: number): Promise<boolean> {

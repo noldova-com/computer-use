@@ -204,6 +204,32 @@ describe("the macOS test window", { skip: process.platform !== "darwin" ? "The m
     }
   });
 
+  it("ends the window and removes its folder though its log can't be read, held or not", async () => {
+    for (const isHeld of [false, true]) {
+      const window = await MacTestWindow.openAsync();
+      try {
+        await window.takeLineAsync("ready ", TIMEOUT_MS);
+        if (isHeld) {
+          window.send("block");
+          await window.takeLineAsync("blocking", TIMEOUT_MS);
+        }
+        const log = path.join(window.folder, "log.txt");
+        fs.rmSync(log);
+        fs.mkdirSync(path.join(log, "unreadable"), { recursive: true });
+
+        if (isHeld)
+          assert.equal(await window.closeAsync(HELD_CLOSE_MS), false);
+        else
+          await assert.rejects(window.closeAsync(TIMEOUT_MS), { code: "EISDIR" });
+        assert.equal(await window.exitAsync(TIMEOUT_MS), true, "The window still runs after its close.");
+        assert.equal(fs.existsSync(window.folder), false, `The folder ${window.folder} is still there.`);
+      } finally {
+        await MacTestWindow.abandonAsync(window.folder);
+        await window.closeAsync(HELD_CLOSE_MS);
+      }
+    }
+  });
+
   it("ends an applet that runs, its loop held, when a failed open abandons its folder", async () => {
     const window = await MacTestWindow.openAsync();
     try {
