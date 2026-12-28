@@ -12,10 +12,10 @@ import { Cleanup } from "./cleanup.ts";
 import type { ITestWindow } from "./i-test-window.ts";
 
 export class MacTestWindowHost implements ITestWindow {
-  private readonly window: Pick<MacTestWindow, "bringToFrontAsync" | "bundleId" | "closeAsync" | "takeLineAsync">;
+  private readonly window: Pick<MacTestWindow, "bringToFrontAsync" | "bundleId" | "closeAsync" | "hasReportedClose" | "takeLineAsync">;
   private readonly limitMs: number;
 
-  public constructor(window: Pick<MacTestWindow, "bringToFrontAsync" | "bundleId" | "closeAsync" | "takeLineAsync">, limitMs: number) {
+  public constructor(window: Pick<MacTestWindow, "bringToFrontAsync" | "bundleId" | "closeAsync" | "hasReportedClose" | "takeLineAsync">, limitMs: number) {
     this.window = window;
     this.limitMs = limitMs;
   }
@@ -50,5 +50,7 @@ export class MacTestWindowHost implements ITestWindow {
   public async closeAsync(): Promise<void> {
     if (!(await this.window.closeAsync(this.limitMs)))
       throw new Error(`The test window didn't close within ${this.limitMs} ms, so its process was ended.`);
+    if (!this.window.hasReportedClose)
+      throw new Error("The test window's process ended without reporting its close.");
   }
 }

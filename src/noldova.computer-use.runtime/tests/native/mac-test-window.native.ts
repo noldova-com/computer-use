@@ -188,6 +188,22 @@ describe("the macOS test window", { skip: process.platform !== "darwin" ? "The m
     }
   });
 
+  it("tells a window that closed by itself from one whose process was killed", async () => {
+    for (const isKilled of [false, true]) {
+      const window = await MacTestWindow.openAsync();
+      try {
+        await window.takeLineAsync("ready ", TIMEOUT_MS);
+        if (isKilled)
+          process.kill(window.pid, "SIGKILL");
+
+        assert.equal(await window.closeAsync(TIMEOUT_MS), true);
+        assert.equal(window.hasReportedClose, !isKilled);
+      } finally {
+        await window.closeAsync(TIMEOUT_MS);
+      }
+    }
+  });
+
   it("ends an applet that runs, its loop held, when a failed open abandons its folder", async () => {
     const window = await MacTestWindow.openAsync();
     try {

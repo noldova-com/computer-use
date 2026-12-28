@@ -12,11 +12,14 @@ import { describe, it } from "node:test";
 import type { ITestWindow } from "../fixtures/i-test-window.ts";
 import { Cleanup } from "../fixtures/cleanup.ts";
 import { MacTestWindowHost } from "../fixtures/mac-test-window-host.ts";
+import { TestWindows } from "../fixtures/test-windows.ts";
 import { WindowsTestWindowHost } from "../fixtures/windows-test-window-host.ts";
 
 const LIMIT_MS: number = 10_000;
 const LINE_ERROR: string = "The window stopped answering.";
-const FORCED_CLOSE: RegExp = /^The test window didn't close (by itself )?within 10000 ms/;
+const FAILED_EXIT_CODE: number = 3;
+
+type Ending = "closes" | "doesn't close" | "crashes";
 
 interface IReadyHost extends ITestWindow {
   waitUntilReadyAsync(): Promise<void>;
@@ -42,66 +45,123 @@ class StandInWindow {
 }
 
 class StandInMacWindow extends StandInWindow {
-  private readonly closes: boolean;
+  public readonly hasReportedClose: boolean;
+  private readonly ending: Ending;
 
-  public constructor(answers: boolean, closes: boolean) {
+  public constructor(answers: boolean, ending: Ending) {
     super(answers);
-    this.closes = closes;
+    this.ending = ending;
+    this.hasReportedClose = ending === "closes";
   }
 
   public closeAsync(timeoutMs: number): Promise<boolean> {
     this.limits.push(timeoutMs);
-    return Promise.resolve(this.closes);
+    return Promise.resolve(this.ending !== "doesn't close");
   }
 }
 
 class StandInWindowsWindow extends StandInWindow {
-  private readonly closes: boolean;
+  private static readonly EXIT_CODES: Readonly<Record<Ending, number | null>> = { "closes": 0, "doesn't close": null, "crashes": FAILED_EXIT_CODE };
 
-  public constructor(answers: boolean, closes: boolean) {
+  private readonly ending: Ending;
+
+  public constructor(answers: boolean, ending: Ending) {
     super(answers);
-    this.closes = closes;
+    this.ending = ending;
   }
 
   public closeAsync(timeoutMs: number): Promise<number | null> {
     this.limits.push(timeoutMs);
-    return Promise.resolve(this.closes ? 0 : null);
+    return Promise.resolve(StandInWindowsWindow.EXIT_CODES[this.ending]);
   }
 }
 
-const hosts: readonly { readonly name: string; readonly open: (answers: boolean, closes: boolean) => { readonly host: IReadyHost; readonly limits: readonly number[] } }[] = [
-  { name: "macOS", open: (answers, closes) => {
-    const window = new StandInMacWindow(answers, closes);
-    return { host: new MacTestWindowHost(window, LIMIT_MS), limits: window.limits };
-  } },
-  { name: "Windows", open: (answers, closes) => {
-    const window = new StandInWindowsWindow(answers, closes);
-    return { host: new WindowsTestWindowHost(window, LIMIT_MS), limits: window.limits };
-  } }
+interface IHostCase {
+  readonly name: string;
+  readonly errors: Readonly<Record<Ending, readonly string[]>>;
+  readonly open: (answers: boolean, ending: Ending) => { readonly host: IReadyHost; readonly limits: readonly number[] };
+}
+
+const hosts: readonly IHostCase[] = [
+  {
+    name: "macOS",
+    errors: {
+      "closes": [],
+      "doesn't close": ["The test window didn't close within 10000 ms, so its process was ended."],
+      "crashes": ["The test window's process ended without reporting its close."]
+    },
+    open: (answers, ending) => {
+      const window = new StandInMacWindow(answers, ending);
+      return { host: new MacTestWindowHost(window, LIMIT_MS), limits: window.limits };
+    }
+  },
+  {
+    name: "Windows",
+    errors: {
+      "closes": [],
+      "doesn't close": ["The test window didn't close by itself within 10000 ms."],
+      "crashes": ["The test window's process failed with exit code 3."]
+    },
+    open: (answers, ending) => {
+      const window = new StandInWindowsWindow(answers, ending);
+      return { host: new WindowsTestWindowHost(window, LIMIT_MS), limits: window.limits };
+    }
+  }
 ];
 
 const failureOfAsync = async (run: () => Promise<void>): Promise<unknown> => await run().then(() => null, (error: unknown) => error);
 const messagesOf = (error: unknown): readonly string[] => error === null ? [] : error instanceof AggregateError ? error.errors.map(t => messagesOf(t)).flat()
   : [error instanceof Error ? error.message : String(error)];
 
-for (const { name, open } of hosts)
+for (const { name, errors, open } of hosts)
   describe(`The ${name} test window's host`, () => {
     for (const answers of [true, false])
-      for (const closes of [true, false])
+      for (const ending of ["closes", "doesn't close", "crashes"] as const)
         for (const [wait, waitAsync] of [
           ["ready line", async (host: IReadyHost) => await host.waitUntilReadyAsync()],
           ["Save line", async (host: IReadyHost) => await Cleanup.runAsync(() => host.waitForSaveAsync(), () => host.closeAsync())]
         ] as const)
-          it(`fails for each part that hangs: the ${wait} ${answers ? "comes" : "doesn't come"}, the window ${closes ? "closes" : "doesn't close"}`, async () => {
-            const { host, limits } = open(answers, closes);
+          it(`names each part that failed: the ${wait} ${answers ? "comes" : "doesn't come"}, the window ${ending}`, async () => {
+            const { host, limits } = open(answers, ending);
 
             const messages = messagesOf(await failureOfAsync(async () => await waitAsync(host)));
 
             const isClosed = wait === "Save line" || !answers;
-            assert.deepEqual(messages.map(t => FORCED_CLOSE.test(t) ? "forced close" : t), [...answers ? [] : [LINE_ERROR], ...isClosed && !closes ? ["forced close"] : []]);
+            assert.deepEqual(messages, [...answers ? [] : [LINE_ERROR], ...isClosed ? errors[ending] : []]);
             assert.deepEqual(limits, isClosed ? [LIMIT_MS, LIMIT_MS] : [LIMIT_MS]);
           });
   });
+
+describe("The test window's use", () => {
+  for (const opens of [true, false])
+    for (const works of [true, false])
+      for (const closes of [true, false])
+        for (const restores of [true, false])
+          it(`puts the pointer back and keeps every error: the open ${opens ? "works" : "fails"}, the work ${works ? "works" : "fails"}, the close ${closes ? "works" : "fails"}, the pointer's restore ${restores ? "works" : "fails"}`, async () => {
+            const ran: string[] = [];
+            const runAsync = async (name: string, succeeds: boolean): Promise<void> => {
+              ran.push(name);
+              await Promise.resolve();
+              if (!succeeds)
+                throw new Error(name);
+            };
+            const window: ITestWindow = {
+              isTestWindowApp: () => true,
+              bringToFrontAsync: () => Promise.resolve(),
+              waitForSaveAsync: () => Promise.resolve(),
+              closeAsync: () => runAsync("close", closes)
+            };
+
+            const error = await failureOfAsync(async () => await TestWindows.useAsync({ restoreAsync: () => runAsync("restore", restores) }, async () => {
+              await runAsync("open", opens);
+              return window;
+            }, () => runAsync("work", works)));
+
+            assert.deepEqual(ran, opens ? ["open", "work", "close", "restore"] : ["open", "restore"]);
+            const failed = [...opens ? [] : ["open"], ...works ? [] : ["work"], ...closes ? [] : ["close"], ...restores ? [] : ["restore"]];
+            assert.deepEqual(messagesOf(error), failed.filter(t => ran.includes(t)));
+          });
+});
 
 describe("Cleanup", () => {
   it("runs every step after a failure, and names each error in its order", async () => {

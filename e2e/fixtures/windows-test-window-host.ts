@@ -50,7 +50,10 @@ export class WindowsTestWindowHost implements ITestWindow {
   }
 
   public async closeAsync(): Promise<void> {
-    if (await this.window.closeAsync(this.limitMs) === null)
+    const code = await this.window.closeAsync(this.limitMs);
+    if (code === null)
       throw new Error(`The test window didn't close by itself within ${this.limitMs} ms.`);
+    if (code !== 0)
+      throw new Error(`The test window's process failed with exit code ${code}.`);
   }
 }
