@@ -10,6 +10,7 @@ import type { JsonReader } from "@noldova/context.json";
 
 import { AgentDouble } from "../fixtures/agent-double.ts";
 import { expect, test } from "../fixtures/app-test.ts";
+import { Cleanup } from "../fixtures/cleanup.ts";
 import { HangLimits } from "../fixtures/hang-limits.ts";
 import { Pointer } from "../fixtures/pointer.ts";
 import type { TestApp } from "../fixtures/test-app.ts";
@@ -59,7 +60,7 @@ test.describe("computer use in a real app, with the operating system's grants", 
     const window = await test.step("Open the test window and wait for its ready line", async () =>
       await TestWindows.openAsync(HangLimits.TEST_WINDOW_ANSWERS_IN_A_TWENTIETH_OF_THIS_MS));
     const agent = new AgentDouble(app);
-    try {
+    await Cleanup.runAsync(async () => {
       await agent.planAsync(AgentDouble.CONTROL_SCREEN, AgentDouble.ALLOW_ONCE);
       const listed = await agent.callAsync("computer_list_apps");
       expectSucceeded(listed);
@@ -99,19 +100,6 @@ test.describe("computer use in a real app, with the operating system's grants", 
 
       await agent.endAsync();
       await expect(app.statusItem(STATUS_ITEM)).toBeHidden();
-    }
-    finally {
-      try {
-        await agent.endAsync();
-      }
-      finally {
-        try {
-          await window.closeAsync();
-        }
-        finally {
-          await pointer.restoreAsync();
-        }
-      }
-    }
+    }, () => agent.endAsync(), () => window.closeAsync(), () => pointer.restoreAsync());
   });
 });

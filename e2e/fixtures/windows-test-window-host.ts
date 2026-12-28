@@ -8,30 +8,34 @@
 
 import type { WindowsTestWindow } from "../../src/noldova.computer-use.runtime/tests/native/windows-test-window.fixture.ts";
 
+import { Cleanup } from "./cleanup.ts";
 import type { ITestWindow } from "./i-test-window.ts";
 
 export class WindowsTestWindowHost implements ITestWindow {
   private static readonly PROGRAM: string = "\\powershell.exe";
 
-  private readonly window: WindowsTestWindow;
+  private readonly window: Pick<WindowsTestWindow, "closeAsync" | "takeLineAsync">;
   private readonly limitMs: number;
 
-  private constructor(window: WindowsTestWindow, limitMs: number) {
+  public constructor(window: Pick<WindowsTestWindow, "closeAsync" | "takeLineAsync">, limitMs: number) {
     this.window = window;
     this.limitMs = limitMs;
   }
 
   public static async openAsync(limitMs: number): Promise<WindowsTestWindowHost> {
     const { WindowsTestWindow: Window } = await import("../../src/noldova.computer-use.runtime/tests/native/windows-test-window.fixture.ts");
-    const window = new Window();
+    const host = new WindowsTestWindowHost(new Window(), limitMs);
+    await host.waitUntilReadyAsync();
+    return host;
+  }
+
+  public async waitUntilReadyAsync(): Promise<void> {
     try {
-      await window.takeLineAsync("ready ", limitMs);
+      await this.window.takeLineAsync("ready ", this.limitMs);
     }
     catch (error) {
-      await window.closeAsync(limitMs);
-      throw error;
+      await Cleanup.runAsync(() => Promise.reject(error), () => this.closeAsync());
     }
-    return new WindowsTestWindowHost(window, limitMs);
   }
 
   public isTestWindowApp(identity: string): boolean {
@@ -46,6 +50,7 @@ export class WindowsTestWindowHost implements ITestWindow {
   }
 
   public async closeAsync(): Promise<void> {
-    await this.window.closeAsync(this.limitMs);
+    if (await this.window.closeAsync(this.limitMs) === null)
+      throw new Error(`The test window didn't close by itself within ${this.limitMs} ms.`);
   }
 }

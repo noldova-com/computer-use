@@ -8,27 +8,31 @@
 
 import { MacTestWindow } from "../../src/noldova.computer-use.runtime/tests/native/mac-test-window.fixture.ts";
 
+import { Cleanup } from "./cleanup.ts";
 import type { ITestWindow } from "./i-test-window.ts";
 
 export class MacTestWindowHost implements ITestWindow {
-  private readonly window: MacTestWindow;
+  private readonly window: Pick<MacTestWindow, "bringToFrontAsync" | "bundleId" | "closeAsync" | "takeLineAsync">;
   private readonly limitMs: number;
 
-  private constructor(window: MacTestWindow, limitMs: number) {
+  public constructor(window: Pick<MacTestWindow, "bringToFrontAsync" | "bundleId" | "closeAsync" | "takeLineAsync">, limitMs: number) {
     this.window = window;
     this.limitMs = limitMs;
   }
 
   public static async openAsync(limitMs: number): Promise<MacTestWindowHost> {
-    const window = await MacTestWindow.openAsync();
+    const host = new MacTestWindowHost(await MacTestWindow.openAsync(), limitMs);
+    await host.waitUntilReadyAsync();
+    return host;
+  }
+
+  public async waitUntilReadyAsync(): Promise<void> {
     try {
-      await window.takeLineAsync("ready ", limitMs);
+      await this.window.takeLineAsync("ready ", this.limitMs);
     }
     catch (error) {
-      await window.closeAsync(limitMs);
-      throw error;
+      await Cleanup.runAsync(() => Promise.reject(error), () => this.closeAsync());
     }
-    return new MacTestWindowHost(window, limitMs);
   }
 
   public isTestWindowApp(identity: string): boolean {
@@ -44,6 +48,7 @@ export class MacTestWindowHost implements ITestWindow {
   }
 
   public async closeAsync(): Promise<void> {
-    await this.window.closeAsync(this.limitMs);
+    if (!(await this.window.closeAsync(this.limitMs)))
+      throw new Error(`The test window didn't close within ${this.limitMs} ms, so its process was ended.`);
   }
 }
