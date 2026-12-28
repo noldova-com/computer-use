@@ -41,6 +41,7 @@ export class MacTestWindow {
   private static readonly STALLED: string = "stalled ";
   private static readonly RESUMED: string = "resumed";
   private static readonly READY: string = "ready ";
+  private static readonly CLOSED: string = "closed";
   private static readonly READY_FIELDS: number = 9;
   private static readonly MARKER_IN_CONTENT: IPoint = { x: 100, y: 100 };
   private static readonly CONTENT_HEIGHT: number = 400;
@@ -59,6 +60,7 @@ export class MacTestWindow {
   private taken: number = 0;
   private ready: IReadyLine | null = null;
   private pointer: IPoint | null = null;
+  private isCloseReported: boolean = false;
 
   private constructor(folder: string, title: string, bundleId: string) {
     this.bundleId = bundleId;
@@ -209,6 +211,11 @@ export class MacTestWindow {
     }
   }
 
+  // Whether the window's own "closed" line came by the end of closeAsync; a process that crashed leaves none.
+  public get hasReportedClose(): boolean {
+    return this.isCloseReported;
+  }
+
   public get pid(): number {
     return this.ready?.processId ?? 0;
   }
@@ -355,12 +362,17 @@ export class MacTestWindow {
   private async endAsync(timeoutMs: number): Promise<boolean> {
     if (fs.existsSync(this.folder))
       fs.writeFileSync(this.closeFile, "");
-    const hasClosed = this.ready === null ? await this.endUnreadyAsync(timeoutMs) : await this.exitAsync(timeoutMs);
-    if (!hasClosed && this.ready !== null)
-      process.kill(this.ready.processId);
-    fs.rmSync(this.folder, { recursive: true, force: true });
+    try {
+      const hasClosed = this.ready === null ? await this.endUnreadyAsync(timeoutMs) : await this.exitAsync(timeoutMs);
+      if (hasClosed)
+        this.isCloseReported ||= this.readLines().includes(MacTestWindow.CLOSED);
+      else if (this.ready !== null)
+        process.kill(this.ready.processId);
 
-    return hasClosed;
+      return hasClosed;
+    } finally {
+      fs.rmSync(this.folder, { recursive: true, force: true });
+    }
   }
 
   private async endUnreadyAsync(timeoutMs: number): Promise<boolean> {

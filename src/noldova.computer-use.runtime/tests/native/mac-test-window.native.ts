@@ -18,6 +18,7 @@ import { promisify } from "node:util";
 import { type IPoint, MacTestWindow } from "./mac-test-window.fixture.ts";
 
 const TIMEOUT_MS = 10_000;
+const HELD_CLOSE_MS = 2_000;
 const POLL_MS = 100;
 const AWAY: IPoint = { x: 200, y: 200 };
 const WATCH = path.join(import.meta.dirname, "fixtures", "mac-window-watch.js");
@@ -164,6 +165,68 @@ describe("the macOS test window", { skip: process.platform !== "darwin" ? "The m
       assert.equal(await window.exitAsync(TIMEOUT_MS), true);
     } finally {
       await window.closeAsync(TIMEOUT_MS);
+    }
+  });
+
+  it("ends a window whose loop is held once the close's limit has passed, and answers that it didn't close by itself", async () => {
+    const window = await MacTestWindow.openAsync();
+    try {
+      await window.takeLineAsync("ready ", TIMEOUT_MS);
+      window.send("block");
+      await window.takeLineAsync("blocking", TIMEOUT_MS);
+
+      assert.equal(await window.closeAsync(HELD_CLOSE_MS), false);
+      assert.equal(await window.exitAsync(TIMEOUT_MS), true, "The held window still runs after its close.");
+      assert.equal(fs.existsSync(window.folder), false, `The folder ${window.folder} is still there.`);
+    } finally {
+      try {
+        await window.closeAsync(HELD_CLOSE_MS);
+      } finally {
+        await MacTestWindow.abandonAsync(window.folder);
+        assert.equal(await window.exitAsync(TIMEOUT_MS), true, "The held window still runs after the test ended it by its folder.");
+      }
+    }
+  });
+
+  it("tells a window that closed by itself from one whose process was killed", async () => {
+    for (const isKilled of [false, true]) {
+      const window = await MacTestWindow.openAsync();
+      try {
+        await window.takeLineAsync("ready ", TIMEOUT_MS);
+        if (isKilled)
+          process.kill(window.pid, "SIGKILL");
+
+        assert.equal(await window.closeAsync(TIMEOUT_MS), true);
+        assert.equal(window.hasReportedClose, !isKilled);
+      } finally {
+        await window.closeAsync(TIMEOUT_MS);
+      }
+    }
+  });
+
+  it("ends the window and removes its folder though its log can't be read, held or not", async () => {
+    for (const isHeld of [false, true]) {
+      const window = await MacTestWindow.openAsync();
+      try {
+        await window.takeLineAsync("ready ", TIMEOUT_MS);
+        if (isHeld) {
+          window.send("block");
+          await window.takeLineAsync("blocking", TIMEOUT_MS);
+        }
+        const log = path.join(window.folder, "log.txt");
+        fs.rmSync(log);
+        fs.mkdirSync(path.join(log, "unreadable"), { recursive: true });
+
+        if (isHeld)
+          assert.equal(await window.closeAsync(HELD_CLOSE_MS), false);
+        else
+          await assert.rejects(window.closeAsync(TIMEOUT_MS), { code: "EISDIR" });
+        assert.equal(await window.exitAsync(TIMEOUT_MS), true, "The window still runs after its close.");
+        assert.equal(fs.existsSync(window.folder), false, `The folder ${window.folder} is still there.`);
+      } finally {
+        await MacTestWindow.abandonAsync(window.folder);
+        await window.closeAsync(HELD_CLOSE_MS);
+      }
     }
   });
 
